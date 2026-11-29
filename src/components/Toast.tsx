@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { IoCheckmarkCircle, IoClose, IoCloseCircle, IoInformationCircle } from 'react-icons/io5';
 import type { ToastType } from '../types/toast';
 
@@ -28,7 +29,7 @@ export default function Toast({ message, type, visible, onHide }: ToastProps) {
 
   const cfg = toastConfig[type];
 
-  return (
+  return createPortal(
     <div className="toast-overlay" role="status" aria-live="polite">
       <div className={`toast ${cfg.className}`}>
         <span className="toast-icon">{cfg.icon}</span>
@@ -37,6 +38,7 @@ export default function Toast({ message, type, visible, onHide }: ToastProps) {
           <IoClose size={18} />
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -3484,6 +3484,26 @@ select.module-input-error,
   line-height: 1.45;
 }
 
+.fat-danger-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--status-danger);
+  background: color-mix(in srgb, var(--status-danger) 8%, var(--color-surface-alt));
+  color: var(--tone-danger);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.fat-danger-box svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
 .fat-stack {
   display: flex;
   flex-direction: column;
@@ -3659,13 +3679,17 @@ select.module-input-error,
   z-index: 1;
 }
 
-.form-grid-2__full {
+.form-grid-2__full,
+.form-grid-3__full {
   grid-column: 1 / -1;
 }
 
 .form-grid-2__full .searchable-select,
 .form-grid-2__full textarea,
-.form-grid-2__full input {
+.form-grid-2__full input,
+.form-grid-3__full .searchable-select,
+.form-grid-3__full textarea,
+.form-grid-3__full input {
   width: 100%;
 }
 
