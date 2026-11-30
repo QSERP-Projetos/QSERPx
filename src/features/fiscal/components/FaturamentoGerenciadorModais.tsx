@@ -4,12 +4,14 @@ import {
   IoCalculatorOutline,
   IoCheckmarkOutline,
   IoCodeDownloadOutline,
+  IoCreateOutline,
   IoDocumentTextOutline,
   IoEyeOutline,
   IoPrintOutline,
   IoSearchOutline,
   IoSendOutline,
   IoShieldCheckmarkOutline,
+  IoWarningOutline,
 } from 'react-icons/io5';
 import { CustomDatePicker } from '../../../components/CustomDatePicker';
 import { CustomTimePicker } from '../../../components/CustomTimePicker';
@@ -19,12 +21,15 @@ import { SearchableSelect } from '../../../components/SearchableSelect';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { useToast } from '../../../contexts/ToastContext';
 import { REQUIRED_FIELDS_MESSAGE, useRequiredFields } from '../../../hooks/useRequiredFields';
+import { verificarAcaoTransacao } from '../../../hooks/useTransactionAccess';
 import { FaturamentoTribHelpModal, type TipoHelpTrib } from './FaturamentoTribHelpModal';
+import { FaturamentoXmlEditorModal } from './FaturamentoXmlEditorModal';
 import {
   abrirBlobPdf,
   alterarContingenciaNfe,
   alterarNotaFiscal,
   cancelarNotaFiscal,
+  confirmarAceiteEdicaoXmlNotaFiscal,
   emitirCartaCorrecao,
   formatCurrencyBr,
   gerarDanfeFaturamentoPdf,
@@ -35,6 +40,7 @@ import {
   obterXmlNotaFiscal,
   toBrDateFromIso,
   toIsoDateFromBr,
+  transmitirXmlProntoNotaFiscal,
   type FaturamentoCombosDto,
   type NotaFiscalDetalheCompletoDto,
   type NotaFiscalGerenciadorItemDto,
@@ -131,25 +137,36 @@ export function FaturamentoDanfeEscolhaModal({ open, nota, onClose }: DanfeEscol
 }
 
 // ---------------------------------------------------------------------------
-// 2. MODAL VISUALIZAR / BAIXAR XML
+// 2. MODAL VISUALIZAR / BAIXAR / EDITAR / TRANSMITIR XML
 // ---------------------------------------------------------------------------
 interface XmlModalProps {
   open: boolean;
-  nota: { numNotaFiscal: string; serNotaFiscal: string } | null;
+  nota: NotaFiscalGerenciadorItemDto | null;
   onClose: () => void;
+  onXmlSaved?: () => void;
+  onTransmitted?: (info: { autorizada: boolean; protocolo?: string | null; chave?: string | null }) => void;
 }
 
-export function FaturamentoXmlModal({ open, nota, onClose }: XmlModalProps) {
+export function FaturamentoXmlModal({ open, nota, onClose, onXmlSaved, onTransmitted }: XmlModalProps) {
   const { showToast } = useToast();
   const titleId = useId();
+  const confirmTitleId = useId();
   const [loadedKey, setLoadedKey] = useState('');
   const [xml, setXml] = useState('');
+  const [confirmarEdicaoOpen, setConfirmarEdicaoOpen] = useState(false);
+  const [confirmandoAceite, setConfirmandoAceite] = useState(false);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [validandoPermissao, setValidandoPermissao] = useState(false);
+  const [transmitindo, setTransmitindo] = useState(false);
 
   const notaKey = open && nota ? `${nota.numNotaFiscal}-${nota.serNotaFiscal}` : '';
   const loading = Boolean(notaKey) && loadedKey !== notaKey;
 
   useEffect(() => {
     if (!open || !nota) return;
+    setConfirmarEdicaoOpen(false);
+    setConfirmandoAceite(false);
+    setEditorOpen(false);
     let active = true;
     const currentKey = `${nota.numNotaFiscal}-${nota.serNotaFiscal}`;
     void obterXmlNotaFiscal(nota.numNotaFiscal, nota.serNotaFiscal)
@@ -172,6 +189,73 @@ export function FaturamentoXmlModal({ open, nota, onClose }: XmlModalProps) {
 
   if (!open || !nota) return null;
 
+  const isCancelada = nota.situacaoNota === 9;
+  const isAutorizada = !isCancelada && (nota.situacaoNota === 1 || Boolean(nota.autorizacaoNfe?.trim()));
+  const podeEditarTransmitir = !isCancelada && !isAutorizada;
+
+  const validarPermissaoXml = async (acaoLabel: string): Promise<boolean> => {
+    if (validandoPermissao) return false;
+    setValidandoPermissao(true);
+    try {
+      const { permitido, mensagem } = await verificarAcaoTransacao('DOC003', 39);
+      if (!permitido) {
+        showToast(mensagem || `Você não possui permissão para ${acaoLabel} o XML da NF-e.`, 'error');
+        return false;
+      }
+      return true;
+    } catch (err: any) {
+      showToast(err?.message || 'Erro ao validar permissão no Faturamento.', 'error');
+      return false;
+    } finally {
+      setValidandoPermissao(false);
+    }
+  };
+
+  const abrirEditorEstruturado = async () => {
+    if (!xml || !podeEditarTransmitir) return;
+    if (await validarPermissaoXml('editar')) {
+      setConfirmarEdicaoOpen(true);
+    }
+  };
+
+  const confirmarEdicaoXml = async () => {
+    if (!xml || !podeEditarTransmitir || confirmandoAceite) return;
+    setConfirmandoAceite(true);
+    try {
+      await confirmarAceiteEdicaoXmlNotaFiscal(nota.numNotaFiscal, nota.serNotaFiscal);
+      setConfirmarEdicaoOpen(false);
+      setEditorOpen(true);
+    } catch (err: any) {
+      showToast(err?.message || 'Erro ao registrar ciência de edição do XML.', 'error');
+    } finally {
+      setConfirmandoAceite(false);
+    }
+  };
+
+  const transmitirDiretoSefaz = async () => {
+    if (!xml || !podeEditarTransmitir || transmitindo) return;
+    if (!(await validarPermissaoXml('transmitir'))) return;
+
+    setTransmitindo(true);
+    try {
+      const res = await transmitirXmlProntoNotaFiscal(
+        nota.numNotaFiscal,
+        nota.serNotaFiscal,
+        nota.situacaoNota === 5,
+      );
+      showToast(res.mensagem || 'XML transmitido com sucesso.', res.autorizada ? 'success' : 'info');
+      onTransmitted?.({ autorizada: res.autorizada, protocolo: res.protocolo, chave: res.chave });
+      if (res.autorizada) {
+        onClose();
+      }
+    } catch (err: any) {
+      showToast(err?.message || 'Erro ao transmitir XML para SEFAZ.', 'error');
+      onXmlSaved?.();
+    } finally {
+      setTransmitindo(false);
+    }
+  };
+
   const baixarXml = () => {
     if (!xml) return;
     const blob = new Blob([xml], { type: 'application/xml;charset=utf-8' });
@@ -186,37 +270,152 @@ export function FaturamentoXmlModal({ open, nota, onClose }: XmlModalProps) {
     showToast('Download do XML iniciado.', 'success');
   };
 
+  const ocupado = loading || validandoPermissao || transmitindo || confirmandoAceite;
+
   return (
-    <section className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-      <article className="modal-card modal-card--wide">
-        <header className="modal-card__header">
-          <h2 id={titleId}>{`XML NF-e ${nota.numNotaFiscal}/${nota.serNotaFiscal}`}</h2>
-          <ModalHeaderActions onClose={onClose} />
-        </header>
+    <>
+      <section className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+        <article className="modal-card modal-card--wide">
+          <header className="modal-card__header">
+            <h2 id={titleId}>{`XML NF-e ${nota.numNotaFiscal}/${nota.serNotaFiscal}`}</h2>
+            <ModalHeaderActions onClose={onClose} disabled={transmitindo || confirmandoAceite} />
+          </header>
 
-        <div className="module-form fat-modal-body">
-          {loading ? (
-            <p className="module-empty">Carregando XML...</p>
-          ) : !xml ? (
-            <p className="module-empty">XML não disponível para esta nota fiscal.</p>
-          ) : (
-            <pre className="fat-xml-preview" data-no-translate="">
-              {xml}
-            </pre>
-          )}
-        </div>
+          <div className="module-form fat-modal-body">
+            <div className="fat-stack">
+              {!loading && xml && (
+                <div className="fat-subpanel">
+                  <div className="fat-subpanel__head">
+                    <p className="fat-hint-text">
+                      {podeEditarTransmitir
+                        ? 'NF-e sem autorização na SEFAZ: você pode editar os blocos estruturados do XML, salvar e transmitir diretamente sem regerar.'
+                        : isCancelada
+                          ? 'NF-e cancelada: edição e transmissão direta desabilitadas.'
+                          : 'NF-e já autorizada na SEFAZ: edição e transmissão direta desabilitadas.'}
+                    </p>
+                    <StatusBadge label={nota.situacaoDescricao} />
+                  </div>
+                </div>
+              )}
+              {loading ? (
+                <p className="module-empty">Carregando XML...</p>
+              ) : !xml ? (
+                <p className="module-empty">XML não disponível para esta nota fiscal.</p>
+              ) : (
+                <pre className="fat-xml-preview" data-no-translate="">
+                  {xml}
+                </pre>
+              )}
+            </div>
+          </div>
 
-        <footer className="modal-card__footer">
-          <button type="button" className="primary-button" onClick={baixarXml} disabled={!xml || loading}>
-            <IoCodeDownloadOutline size={16} />
-            Baixar XML
-          </button>
-          <button type="button" className="secondary-button modal-card__close" onClick={onClose}>
-            Fechar
-          </button>
-        </footer>
-      </article>
-    </section>
+          <footer className="modal-card__footer">
+            {podeEditarTransmitir && (
+              <>
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => void transmitirDiretoSefaz()}
+                  disabled={!xml || ocupado}
+                >
+                  <IoSendOutline size={16} />
+                  {transmitindo ? 'Transmitindo...' : 'Transmitir XML (SEFAZ)'}
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => void abrirEditorEstruturado()}
+                  disabled={!xml || ocupado}
+                >
+                  <IoCreateOutline size={16} />
+                  Editar XML
+                </button>
+              </>
+            )}
+            <button type="button" className="secondary-button" onClick={baixarXml} disabled={!xml || ocupado}>
+              <IoCodeDownloadOutline size={16} />
+              Baixar XML
+            </button>
+            <button
+              type="button"
+              className="secondary-button modal-card__close"
+              onClick={onClose}
+              disabled={transmitindo || confirmandoAceite}
+            >
+              Fechar
+            </button>
+          </footer>
+        </article>
+      </section>
+
+      {confirmarEdicaoOpen && (
+        <section
+          className="modal-backdrop modal-backdrop--nested"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={confirmTitleId}
+        >
+          <article className="modal-card">
+            <header className="modal-card__header">
+              <h2 id={confirmTitleId}>{`Atenção - Editar XML NF ${nota.numNotaFiscal}/${nota.serNotaFiscal}`}</h2>
+              <ModalHeaderActions
+                onClose={() => setConfirmarEdicaoOpen(false)}
+                expandable={false}
+                disabled={confirmandoAceite}
+              />
+            </header>
+
+            <div className="module-form fat-modal-body">
+              <div className="fat-danger-box" role="alert">
+                <IoWarningOutline size={18} />
+                <span>
+                  Antes de reenviar o XML alterado, lembre-se de alterar os valores nos itens e na nota; depois que a
+                  Nota for alterada, não será mais possível alterar esses valores. Você está ciente dessa ação?
+                </span>
+              </div>
+            </div>
+
+            <footer className="modal-card__footer">
+              <button
+                type="button"
+                className="primary-button primary-button--danger"
+                onClick={() => void confirmarEdicaoXml()}
+                disabled={confirmandoAceite}
+              >
+                <IoCheckmarkOutline size={16} />
+                {confirmandoAceite ? 'Registrando...' : 'Sim'}
+              </button>
+              <button
+                type="button"
+                className="secondary-button modal-card__close"
+                onClick={() => setConfirmarEdicaoOpen(false)}
+                disabled={confirmandoAceite}
+              >
+                Não
+              </button>
+            </footer>
+          </article>
+        </section>
+      )}
+
+      <FaturamentoXmlEditorModal
+        open={editorOpen}
+        nota={nota}
+        xmlInicial={xml}
+        onClose={() => setEditorOpen(false)}
+        onSaved={(novoXml) => {
+          setXml(novoXml);
+          onXmlSaved?.();
+        }}
+        onTransmitted={(info) => {
+          onTransmitted?.(info);
+          if (info.autorizada) {
+            setEditorOpen(false);
+            onClose();
+          }
+        }}
+      />
+    </>
   );
 }
 

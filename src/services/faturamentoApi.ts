@@ -1011,6 +1011,72 @@ export async function obterXmlNotaFiscal(numNota: string, serNota: string): Prom
   return resp.data.xml;
 }
 
+export async function confirmarAceiteEdicaoXmlNotaFiscal(
+  numNotaFiscal: string,
+  serNotaFiscal: string,
+): Promise<string> {
+  const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
+  const resp = await apiManager.makeApiCall<{ sucesso: boolean; mensagem: string }>(
+    `${baseUrl}/api/v1/faturamento/notas/confirmar-edicao-xml`,
+    ApiCallType.POST,
+    headers,
+    {},
+    { codigoEmpresa, numNotaFiscal, serNotaFiscal, usuario },
+  );
+  if (!resp.succeeded) throw new Error(extractError(resp, 'Erro ao registrar ciência de edição do XML.'));
+  return resp.data?.mensagem || 'Ciência de edição registrada.';
+}
+
+export interface SalvarXmlNotaFiscalResult {
+  sucesso: boolean;
+  mensagem: string;
+  caminhoArquivo?: string | null;
+  schemaErro?: string | null;
+}
+
+export async function salvarXmlNotaFiscal(
+  numNotaFiscal: string,
+  serNotaFiscal: string,
+  xml: string,
+): Promise<SalvarXmlNotaFiscalResult> {
+  const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
+  const resp = await apiManager.makeApiCall<SalvarXmlNotaFiscalResult>(
+    `${baseUrl}/api/v1/faturamento/notas/salvar-xml`,
+    ApiCallType.PUT,
+    headers,
+    {},
+    { codigoEmpresa, numNotaFiscal, serNotaFiscal, xml, usuario },
+  );
+  if (!resp.succeeded || !resp.data) throw new Error(extractError(resp, 'Erro ao salvar XML da NF-e.'));
+  return resp.data;
+}
+
+export interface TransmitirXmlProntoResult {
+  sucesso: boolean;
+  autorizada: boolean;
+  mensagem: string;
+  protocolo?: string | null;
+  chave?: string | null;
+}
+
+export async function transmitirXmlProntoNotaFiscal(
+  numNotaFiscal: string,
+  serNotaFiscal: string,
+  preNota = false,
+): Promise<TransmitirXmlProntoResult> {
+  const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
+  const resp = await apiManager.makeApiCall<TransmitirXmlProntoResult>(
+    `${baseUrl}/api/v1/faturamento/notas/transmitir-xml`,
+    ApiCallType.POST,
+    headers,
+    {},
+    { codigoEmpresa, numNotaFiscal, serNotaFiscal, preNota, usuario },
+    { timeoutMs: 60000 },
+  );
+  if (!resp.succeeded) throw new Error(extractError(resp, 'Erro ao transmitir XML para SEFAZ.'));
+  return resp.data || { sucesso: true, autorizada: true, mensagem: 'XML transmitido com sucesso.' };
+}
+
 export async function consultarNfeSefaz(numNotaFiscal: string, serNotaFiscal: string): Promise<string> {
   const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
   const resp = await apiManager.makeApiCall<{ sucesso: boolean; mensagem: string }>(
