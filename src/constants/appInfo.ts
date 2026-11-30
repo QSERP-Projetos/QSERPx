@@ -1,7 +1,7 @@
 export const APP_IDENTITY = {
   name: 'QSERPx',
   versions: {
-    web: '2.9.5.3',
+    web: '2.9.5.4',
   },
 } as const;
 

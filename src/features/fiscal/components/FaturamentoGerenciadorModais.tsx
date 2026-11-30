@@ -193,11 +193,11 @@ export function FaturamentoXmlModal({ open, nota, onClose, onXmlSaved, onTransmi
   const isAutorizada = !isCancelada && (nota.situacaoNota === 1 || Boolean(nota.autorizacaoNfe?.trim()));
   const podeEditarTransmitir = !isCancelada && !isAutorizada;
 
-  const validarPermissaoXml = async (acaoLabel: string): Promise<boolean> => {
+  const validarPermissaoXml = async (codigoAcao: number, acaoLabel: string): Promise<boolean> => {
     if (validandoPermissao) return false;
     setValidandoPermissao(true);
     try {
-      const { permitido, mensagem } = await verificarAcaoTransacao('DOC003', 39);
+      const { permitido, mensagem } = await verificarAcaoTransacao('DOC003', codigoAcao);
       if (!permitido) {
         showToast(mensagem || `Você não possui permissão para ${acaoLabel} o XML da NF-e.`, 'error');
         return false;
@@ -213,7 +213,7 @@ export function FaturamentoXmlModal({ open, nota, onClose, onXmlSaved, onTransmi
 
   const abrirEditorEstruturado = async () => {
     if (!xml || !podeEditarTransmitir) return;
-    if (await validarPermissaoXml('editar')) {
+    if (await validarPermissaoXml(40, 'editar')) {
       setConfirmarEdicaoOpen(true);
     }
   };
@@ -234,7 +234,7 @@ export function FaturamentoXmlModal({ open, nota, onClose, onXmlSaved, onTransmi
 
   const transmitirDiretoSefaz = async () => {
     if (!xml || !podeEditarTransmitir || transmitindo) return;
-    if (!(await validarPermissaoXml('transmitir'))) return;
+    if (!(await validarPermissaoXml(39, 'transmitir'))) return;
 
     setTransmitindo(true);
     try {
