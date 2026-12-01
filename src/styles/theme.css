@@ -4050,3 +4050,257 @@ select.module-input-error,
     grid-template-columns: minmax(98px, 1.15fr) repeat(2, minmax(0, 1fr));
   }
 }
+
+/* =========================================================================
+   Fiscal → Atualizar Alíquotas em Lote (AtualizarAliquotasLotePage)
+   ========================================================================= */
+
+.aliquotas-lote-page .aliq-lote-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.aliquotas-lote-page .aliq-lote-panel > * {
+  flex-shrink: 0;
+}
+
+.aliquotas-lote-page .aliq-lote-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 6px;
+  overflow-x: auto;
+}
+
+/* Conteúdo da guia: começa no topo e rola sozinho abaixo das guias */
+.aliquotas-lote-page .aliq-lote-panel > .aliq-lote-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.aliquotas-lote-page .aliq-lote-alterar,
+.aliquotas-lote-page .aliq-lote-estornar {
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.aliquotas-lote-page .aliq-lote-section-title {
+  margin: 4px 0 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.aliquotas-lote-page .aliq-lote-hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+
+.aliquotas-lote-page .aliq-lote-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--status-warning);
+  border-radius: 10px;
+  background: var(--color-surface-alt);
+  color: var(--color-text);
+  font-size: 0.82rem;
+}
+
+.aliquotas-lote-page .aliq-lote-alert svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--status-warning);
+}
+
+.aliquotas-lote-page .aliq-lote-alert--info {
+  border-color: var(--color-primary-border);
+}
+
+.aliquotas-lote-page .aliq-lote-alert--info svg {
+  color: var(--status-info);
+}
+
+/* Tabelas a alterar */
+.aliquotas-lote-page .aliq-lote-destinos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+}
+
+.aliquotas-lote-page .aliq-lote-destino {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-input-bg);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.aliquotas-lote-page .aliq-lote-destino:has(input:checked) {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+}
+
+.aliquotas-lote-page .aliq-lote-destino input {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+.aliquotas-lote-page .aliq-lote-destino__text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.aliquotas-lote-page .aliq-lote-destino__text strong {
+  font-size: 0.86rem;
+  color: var(--color-heading);
+}
+
+.aliquotas-lote-page .aliq-lote-destino__text small {
+  font-size: 0.76rem;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.aliquotas-lote-page .aliq-lote-destino__tech {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.7rem !important;
+}
+
+.aliquotas-lote-page .aliq-lote-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Prévia */
+.aliquotas-lote-page .aliq-lote-previa {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.aliquotas-lote-page .aliq-lote-previa__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aliquotas-lote-page .aliq-lote-select-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.aliquotas-lote-page .aliq-lote-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.aliquotas-lote-page .aliq-lote-change__atual {
+  color: var(--status-info);
+}
+
+.aliquotas-lote-page .aliq-lote-change__seta {
+  color: var(--color-muted);
+  font-weight: 400;
+}
+
+.aliquotas-lote-page .aliq-lote-change__nova {
+  color: var(--status-success);
+}
+
+/* Lista da prévia com rolagem própria, separada do restante da página */
+.aliquotas-lote-page .aliq-lote-previa__scroll {
+  max-height: min(60vh, 640px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+.aliquotas-lote-page .aliq-lote-more {
+  display: flex;
+  justify-content: center;
+  padding-top: 8px;
+}
+
+/* Popups */
+.aliquotas-lote-page .aliq-lote-confirm-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.86rem;
+}
+
+.aliquotas-lote-page .aliq-lote-lote-numero {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.aliquotas-lote-page .aliq-lote-estorno-form {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.aliquotas-lote-page .aliq-lote-full {
+  grid-column: 1 / -1;
+}
+
+.aliquotas-lote-page .aliq-lote-itens-modal {
+  display: grid;
+  gap: 12px;
+}
+
+.aliquotas-lote-page .aliq-lote-num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.aliquotas-lote-page .aliq-lote-num--diverge {
+  color: var(--status-danger);
+  font-weight: 700;
+}
+
+.aliquotas-lote-page .aliq-lote-filter-clear {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .aliquotas-lote-page .aliq-lote-previa__top {
+    align-items: stretch;
+  }
+
+  .aliquotas-lote-page .aliq-lote-form__actions > * {
+    flex: 1 1 0;
+  }
+}

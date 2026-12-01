@@ -21,6 +21,7 @@ import { NotaFiscalServicoPage } from '../features/servico/pages/NotaFiscalServi
 import { NotaFiscalAjustePage } from '../features/fiscal/pages/NotaFiscalAjustePage';
 import { FaturamentoPage } from '../features/fiscal/pages/FaturamentoPage';
 import { ApuracaoReformaTributariaPage } from '../features/fiscal/pages/ApuracaoReformaTributariaPage';
+import { AtualizarAliquotasLotePage } from '../features/fiscal/pages/AtualizarAliquotasLotePage';
 import { PedidoCompraLiberacaoPage } from '../features/compras/pages/PedidoCompraLiberacaoPage';
 import { ClientesPage } from '../features/basico/pages/ClientesPage';
 import { ServicosPage } from '../features/basico/pages/ServicosPage';
@@ -122,6 +123,7 @@ export function AppRouter() {
           <Route path={ROUTES.fiscalNotaAjuste} element={<NotaFiscalAjustePage />} />
           <Route path={ROUTES.fiscalFaturamento} element={<FaturamentoPage />} />
           <Route path={ROUTES.fiscalApuracaoReformaTributaria} element={<ApuracaoReformaTributariaPage />} />
+          <Route path={ROUTES.fiscalAliquotasLote} element={<AtualizarAliquotasLotePage />} />
           <Route path={ROUTES.comprasPedidoLiberacao} element={<PedidoCompraLiberacaoPage />} />
           <Route path={ROUTES.basicoClientes} element={<ClientesPage />} />
           <Route path={ROUTES.basicoServicos} element={<ServicosPage />} />

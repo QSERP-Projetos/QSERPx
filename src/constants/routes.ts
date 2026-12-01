@@ -30,6 +30,7 @@ export const ROUTES = {
   fiscalNotaAjuste: '/fiscal/notas-ajuste',
   fiscalFaturamento: '/fiscal/faturamento',
   fiscalApuracaoReformaTributaria: '/fiscal/apuracao-reforma-tributaria',
+  fiscalAliquotasLote: '/fiscal/atualizar-aliquotas-lote',
   segurancaUsuarios: '/seguranca/usuarios',
   segurancaTipoApontamento: '/seguranca/tipo-apontamento',
   segurancaSessoes: '/seguranca/sessoes',
