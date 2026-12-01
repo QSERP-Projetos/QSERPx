@@ -1412,6 +1412,68 @@ export const verificaVersaoCall = async (
 };
 
 // ============================================
+// API: Autenticação Segura QSERPx (/api/v1/auth/*)
+// ============================================
+export const authLoginCall = async (
+  baseUrl: string,
+  usuario: string,
+  senha: string,
+): Promise<ApiCallResponse<LoginResponse>> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/auth/login`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.POST,
+    {},
+    {},
+    { usuario, senha },
+  );
+};
+
+export const authSelectCompanyCall = async (
+  baseUrl: string,
+  jwtToken: string,
+  codigoEmpresa: number,
+): Promise<ApiCallResponse> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/auth/selecionar-empresa`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.POST,
+    { Authorization: `Bearer ${jwtToken}` },
+    {},
+    { codigoEmpresa },
+  );
+};
+
+export const authRefreshCall = async (
+  baseUrl: string,
+  refreshToken: string,
+): Promise<ApiCallResponse> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/auth/refresh`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.POST,
+    {},
+    {},
+    { refreshToken },
+  );
+};
+
+export const authLogoutCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  refreshToken: string | undefined,
+): Promise<ApiCallResponse> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/auth/logout`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.POST,
+    jwtToken ? { Authorization: `Bearer ${jwtToken}` } : {},
+    {},
+    { refreshToken: refreshToken || '' },
+  );
+};
+
+// ============================================
 // API: Login (gera sessão)
 // ============================================
 export const loginCall = async (
@@ -3016,6 +3078,10 @@ export default {
   deletarUsuarioTransacaoSistemaCall,
   healthCheckCall,
   tokenCall,
+  authLoginCall,
+  authSelectCompanyCall,
+  authRefreshCall,
+  authLogoutCall,
   consultaLicencaCall,
   adicionarLicencaCall,
   buscarNumeroHDCall,

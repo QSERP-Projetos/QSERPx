@@ -1,5 +1,7 @@
 type SessionData = {
   jwToken: string;
+  refreshToken: string;
+  tokenExpiresAt?: number;
   numHD: string;
   chaveCriptoHD: string;
   numAcessos?: number;
@@ -39,6 +41,8 @@ const STORAGE_KEYS = {
 
 const defaultSession: SessionData = {
   jwToken: '',
+  refreshToken: '',
+  tokenExpiresAt: undefined,
   numHD: '',
   chaveCriptoHD: '',
   numAcessos: undefined,
@@ -271,6 +275,35 @@ export class GlobalConfig {
 
   static getJwToken(): string {
     return this.session.jwToken;
+  }
+
+  static setRefreshToken(token: string): void {
+    this.session.refreshToken = token;
+    void this.saveSession();
+  }
+
+  static getRefreshToken(): string {
+    return this.session.refreshToken || '';
+  }
+
+  static setTokenExpiresAt(expiresAtMs?: number): void {
+    this.session.tokenExpiresAt = expiresAtMs;
+    void this.saveSession();
+  }
+
+  static getTokenExpiresAt(): number | undefined {
+    return this.session.tokenExpiresAt;
+  }
+
+  static setAuthTokens(token: string, refreshToken?: string, expiresInSeconds?: number): void {
+    this.session.jwToken = token;
+    if (typeof refreshToken === 'string') {
+      this.session.refreshToken = refreshToken;
+    }
+    if (typeof expiresInSeconds === 'number' && Number.isFinite(expiresInSeconds) && expiresInSeconds > 0) {
+      this.session.tokenExpiresAt = Date.now() + expiresInSeconds * 1000;
+    }
+    void this.saveSession();
   }
 
   static setNumHD(value: string): void {

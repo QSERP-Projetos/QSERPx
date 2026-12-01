@@ -25,7 +25,7 @@ export function QsAtualizaPage({ embedded = false, onClose }: QsAtualizaPageProp
     if (!baseUrl) return;
     setChecking(true);
     setApiStatus(null);
-    const endpoint = `${baseUrl.replace(/\/$/, '')}/api/v1/status`;
+    const endpoint = `${baseUrl.replace(/\/$/, '')}/api/att/v1/status`;
     try {
       // Tentativa normal — funciona se o servidor tiver CORS configurado
       const response = await fetch(endpoint, {

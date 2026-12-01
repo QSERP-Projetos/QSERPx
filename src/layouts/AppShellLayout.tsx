@@ -12,7 +12,7 @@ import { useDynamicMenu } from '../hooks/useDynamicMenu';
 import { useToast } from '../contexts/ToastContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { GlobalConfig } from '../services/globalConfig';
-import { verificarSessaoCall, logoutCall } from '../services/apiCalls';
+import { verificarSessaoCall, logoutCall, authLogoutCall } from '../services/apiCalls';
 import { ModalHeaderActions } from '../components/ModalHeaderActions';
 
 const resolveRouteFromTransaction = (transactionCode: string, title: string): string | undefined => {
@@ -269,12 +269,16 @@ export function AppShellLayout() {
 
     const baseUrl = GlobalConfig.getBaseUrl();
     const token = GlobalConfig.getJwToken();
+    const refreshToken = GlobalConfig.getRefreshToken();
     const codigoEmpresa = GlobalConfig.getCodEmpresa();
     const idSessao = GlobalConfig.getIdSessaoUsuario();
 
     try {
       if (baseUrl && token && codigoEmpresa && idSessao) {
         await logoutCall(baseUrl, codigoEmpresa, idSessao, token);
+      }
+      if (baseUrl && refreshToken) {
+        await authLogoutCall(baseUrl, token, refreshToken);
       }
     } catch {
       showToast('Não foi possível finalizar a sessão no servidor. Encerrando localmente.', 'info');
