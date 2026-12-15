@@ -23,6 +23,7 @@ Documento de referência com todas as telas (páginas) do sistema, suas rotas e 
 13. [Manutenção](#11-manutenção)
 14. [Segurança](#12-segurança)
 15. [QS Atualiza](#13-qs-atualiza)
+16. [Fiscal](#14-fiscal)
 
 ---
 
@@ -75,6 +76,7 @@ Documento de referência com todas as telas (páginas) do sistema, suas rotas e 
 | Financeiro | ContasReceberPage | `/financeiro/contas-receber` |
 | QS Atualiza | QsAtualizaPage | `/qs-atualiza` |
 | QS Atualiza | VersoesPage | `/qs-atualiza/versoes` |
+| Fiscal | AtualizarAliquotasLotePage | `/fiscal/atualizar-aliquotas-lote` |
 
 ---
 
@@ -505,6 +507,27 @@ Base URL configurada é persistida em `GlobalConfig.setBaseUrlQSAtualiza()` / li
 | PUT | `{baseUrl}/api/v1/BloquearLicenca` | Query: `CodigoLicencaBanco`, `MensagemBloqueio`, `DataHoraBloqueio` | Bloqueia a licença antes de atualizações com script de banco |
 | DELETE | `{baseUrl}/api/v1/DerrubarSessoesAll` | Query: `CodigoUsuario` | Derruba todas as sessões ativas antes da atualização |
 | GET | `{baseUrl}/api/v1/VerificaVersao` | — | Verifica a versão da QS API instalada (para checar dependência de versão) |
+
+---
+
+## 14. Fiscal
+
+### AtualizarAliquotasLotePage
+**Arquivo:** `src/features/fiscal/pages/AtualizarAliquotasLotePage.tsx` · **Rota:** `/fiscal/atualizar-aliquotas-lote` · **Transação:** `FIS001`
+**Objetivo:** Alterar alíquotas de vários cadastros de uma vez (imposto → alíquota nova → tabelas → filtros → prévia → aplicar) e estornar lotes aplicados.
+**Serviço:** `src/services/aliquotasLoteApi.ts` · **Contrato completo:** `docs/API_Aliquotas_Lote.md` · **Back-end:** a implementar (modo simulado com `VITE_ALIQUOTAS_LOTE_MOCK=true`).
+
+| Método | Endpoint | Parâmetros | Descrição |
+|---|---|---|---|
+| GET | `/api/v1/aliquotas-lote/destinos` | Query: `codigoEmpresa`, `imposto` | Tabelas/campos atingidos pelo imposto (`ObterDestinosAliquota`) |
+| POST | `/api/v1/aliquotas-lote/previa` | Body: `imposto`, `valor`, `somenteAliquotaAtual`, `destinos[]`, `filtros{}`, `motivo` | Monta a prévia na `Arq_Trabalho` (`MontarPreviaAliquota`) |
+| POST | `/api/v1/aliquotas-lote/aplicar` | Body: `idPrevia`, `itensExcluidos[]`, `motivo` (opc.) | Confirma a prévia e devolve `numeroLote` |
+| DELETE | `/api/v1/aliquotas-lote/previa/{idPrevia}` | Path: `idPrevia` | Cancela a prévia sem aplicar |
+| GET | `/api/v1/aliquotas-lote/lotes` | Query: `codigoEmpresa`, `dataInicio`, `dataFim`, `imposto`, `situacao` | Lotes aplicados/estornados (lidos do `Historico_Alteracoes`) |
+| GET | `/api/v1/aliquotas-lote/lotes/{numeroLote}/itens` | Path: `numeroLote` | Valor antigo e novo, campo a campo |
+| POST | `/api/v1/aliquotas-lote/lotes/{numeroLote}/estornar` | Body: `motivo` | Estorna o lote e devolve as divergências (`EstornarLoteAliquotas`) |
+| POST | `/api/v1/aliquotas-lote/lotes/{numeroLote}/reverter-estorno` | Path: `numeroLote` | Lote estornado volta a APLICADO (devolve divergências) |
+| DELETE | `/api/v1/aliquotas-lote/lotes/{numeroLote}` | Path: `numeroLote` | Exclui definitivamente lote ESTORNADO (APLICADO → 409) |
 
 ---
 

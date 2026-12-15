@@ -179,7 +179,7 @@ export function VersoesPage() {
     setLoadingIIS(true);
     setErroIIS('');
     try {
-      const url = `${baseUrlAtualiza.replace(/\/$/, '')}/api/v1/IIS/Sites`;
+      const url = `${baseUrlAtualiza.replace(/\/$/, '')}/api/att/v1/IIS/Sites`;
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const res = await fetch(url, { method: 'GET', headers });
@@ -490,7 +490,7 @@ export function VersoesPage() {
     const host = configUrlHost.trim();
     if (!host) return;
     setConfigApiStatus('checking');
-    const endpoint = `${configUrlProtocol}://${host.replace(/\/$/, '')}/api/v1/status`;
+    const endpoint = `${configUrlProtocol}://${host.replace(/\/$/, '')}/api/att/v1/status`;
     try {
       const res = await fetch(endpoint, { method: 'GET', signal: AbortSignal.timeout(10000) });
       setConfigApiStatus(res.ok ? 'success' : 'error');
@@ -564,7 +564,7 @@ export function VersoesPage() {
       let body: Record<string, unknown>;
 
       if (activeTab === 'qserp') {
-        endpoint = `${urlBase}/api/v1/update/q4`;
+        endpoint = `${urlBase}/api/att/v1/update/q4`;
         body = {
           versao: versaoAtual.num_versao,
           urlDownload: versaoAtual.url_download,
@@ -580,7 +580,7 @@ export function VersoesPage() {
           caminhoLog: caminhoLog.trim() || null,
         };
       } else if (activeTab === 'qsapi') {
-        endpoint = `${urlBase}/api/v1/update/qsapi`;
+        endpoint = `${urlBase}/api/att/v1/update/qsapi`;
         body = {
           versao: versaoAtual.num_versao,
           urlDownload: versaoAtual.url_download,
@@ -595,7 +595,7 @@ export function VersoesPage() {
           nomeAppPool: selectedSite?.pool ?? null,
         };
       } else {
-        endpoint = `${urlBase}/api/v1/update/qserpx`;
+        endpoint = `${urlBase}/api/att/v1/update/qserpx`;
         body = {
           versao: versaoAtual.num_versao,
           urlDownload: versaoAtual.url_download,
@@ -630,7 +630,7 @@ export function VersoesPage() {
         const operacaoId = operacaoIdSSE;
 
         const pathMap: Record<ActiveTab, string> = { qserp: 'q4', qsapi: 'qsapi', qserpx: 'qserpx' };
-        const streamUrl = `${baseUrlAtualiza.replace(/\/$/, '')}/api/v1/update/${pathMap[activeTab]}/stream/${operacaoId}`;
+        const streamUrl = `${baseUrlAtualiza.replace(/\/$/, '')}/api/att/v1/update/${pathMap[activeTab]}/stream/${operacaoId}`;
 
         let finalSuccess = false;
         let finalizado = false;

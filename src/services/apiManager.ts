@@ -35,6 +35,7 @@ class ApiManager {
   private static instance: ApiManager;
   private axiosInstance: AxiosInstance;
   private disconnectHandled = false;
+  private refreshPromise: Promise<string | null> | null = null;
 
   private constructor() {
     this.axiosInstance = axios.create({
@@ -60,40 +61,16 @@ class ApiManager {
     body: any = null,
     requestOptions: ApiCallRequestOptions = {},
   ): Promise<ApiCallResponse<T>> {
-    try {
+    const shouldBypassGuards = this.shouldBypassGlobalGuards(apiUrl);
+    const baseUrl = this.extractBaseUrl(apiUrl);
+
+    const buildConfig = (authToken?: string): AxiosRequestConfig => {
       const requestHeaders: Record<string, string> = {
         ...(headers || {}),
       };
 
-      const shouldBypassGuards = this.shouldBypassGlobalGuards(apiUrl);
-      const baseUrl = this.extractBaseUrl(apiUrl);
-
-      if (!shouldBypassGuards && baseUrl) {
-        const healthOk = await this.checkApiHealth(baseUrl);
-        if (!healthOk) {
-          this.handleDisconnected();
-          return {
-            data: null as T,
-            statusCode: 503,
-            succeeded: false,
-            jsonBody: null,
-            bodyText: 'Desconectado do servidor.',
-          };
-        }
-
-        const freshToken = await this.fetchFreshToken(baseUrl);
-        if (!freshToken) {
-          this.handleDisconnected();
-          return {
-            data: null as T,
-            statusCode: 401,
-            succeeded: false,
-            jsonBody: null,
-            bodyText: 'Falha ao renovar token.',
-          };
-        }
-
-        requestHeaders.Authorization = `Bearer ${freshToken}`;
+      if (!shouldBypassGuards && authToken) {
+        requestHeaders.Authorization = `Bearer ${authToken}`;
       }
 
       const config: AxiosRequestConfig = {
@@ -121,7 +98,24 @@ class ApiManager {
         config.data = body;
       }
 
-      const response: AxiosResponse<T> = await this.axiosInstance.request(config);
+      return config;
+    };
+
+    try {
+      let activeToken = headers?.Authorization?.replace(/^Bearer\s+/i, '') || GlobalConfig.getJwToken();
+
+      if (!shouldBypassGuards && baseUrl && GlobalConfig.getRefreshToken()) {
+        const expiresAt = GlobalConfig.getTokenExpiresAt();
+        if (!activeToken || (typeof expiresAt === 'number' && Date.now() >= expiresAt - 60_000)) {
+          const refreshed = await this.refreshAccessToken(baseUrl);
+          if (refreshed) {
+            activeToken = refreshed;
+          }
+        }
+      }
+
+      const response: AxiosResponse<T> = await this.axiosInstance.request(buildConfig(activeToken));
+      this.disconnectHandled = false;
 
       const responseBodyText = response.data instanceof Blob
         ? '[binary data]'
@@ -138,6 +132,36 @@ class ApiManager {
       };
     } catch (error: any) {
       const status = error?.response?.status;
+
+      // Em 401 com refreshToken válido, renova em single-flight e refaz a requisição 1 vez.
+      if (status === 401 && !shouldBypassGuards && baseUrl && GlobalConfig.getRefreshToken()) {
+        const renewed = await this.refreshAccessToken(baseUrl);
+        if (renewed) {
+          try {
+            const retryResp: AxiosResponse<T> = await this.axiosInstance.request(buildConfig(renewed));
+            this.disconnectHandled = false;
+            const retryText = retryResp.data instanceof Blob
+              ? '[binary data]'
+              : typeof retryResp.data === 'string'
+                ? retryResp.data
+                : JSON.stringify(retryResp.data);
+
+            return {
+              data: retryResp.data,
+              statusCode: retryResp.status,
+              succeeded: retryResp.status >= 200 && retryResp.status < 300,
+              jsonBody: retryResp.data instanceof Blob ? null : retryResp.data,
+              bodyText: retryText,
+            };
+          } catch (retryError: any) {
+            error = retryError;
+          }
+        } else if (GlobalConfig.getUsuario()) {
+          this.handleDisconnected();
+        }
+      }
+
+      const finalStatus = error?.response?.status;
       const responseBody = error?.response?.data;
       let responseBodyText = '';
       if (typeof responseBody === 'string') {
@@ -147,16 +171,13 @@ class ApiManager {
       } else if (responseBody != null) {
         responseBodyText = JSON.stringify(responseBody);
       }
-      if (status >= 500 || !status) {
+      if (finalStatus >= 500 || !finalStatus) {
         console.error('API Call Error:', error);
-      } else {
-        // intentionally silence client-side non-2xx responses (e.g. 404)
-        // to avoid noisy console output for expected/missing optional endpoints.
       }
 
       return {
         data: null as T,
-        statusCode: status || 500,
+        statusCode: finalStatus || 500,
         succeeded: false,
         jsonBody: responseBody || null,
         bodyText: responseBodyText || error?.message || 'Unknown error',
@@ -166,7 +187,12 @@ class ApiManager {
 
   private shouldBypassGlobalGuards(apiUrl: string): boolean {
     const normalized = String(apiUrl || '').toLowerCase();
-    return normalized.includes('/api/v1/token') || normalized.includes('/api/v1/url') || normalized.includes('/api/v1/login');
+    return (
+      normalized.includes('/api/v1/token') ||
+      normalized.includes('/api/v1/url') ||
+      normalized.includes('/api/v1/login') ||
+      normalized.includes('/api/v1/auth/')
+    );
   }
 
   private extractBaseUrl(apiUrl: string): string {
@@ -178,58 +204,43 @@ class ApiManager {
     return raw.slice(0, index).replace(/\/$/, '');
   }
 
-  private async checkApiHealth(baseUrl: string): Promise<boolean> {
-    try {
-      const response = await this.axiosInstance.request({
-        method: ApiCallType.GET,
-        url: `${baseUrl}/api/v1/url`,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
-
-      return response.status === 200;
-    } catch {
-      return false;
+  private async refreshAccessToken(baseUrl: string): Promise<string | null> {
+    if (this.refreshPromise) {
+      return this.refreshPromise;
     }
-  }
 
-  private async fetchFreshToken(baseUrl: string): Promise<string | null> {
-    const usuario = GlobalConfig.getUsuario();
-    const nomeEmpresa = GlobalConfig.getNomeEmpresa();
-    const codigoEmpresa = Number(GlobalConfig.getCodEmpresa() ?? 0);
-
-    if (!usuario || !nomeEmpresa || !codigoEmpresa) {
+    const currentRefresh = GlobalConfig.getRefreshToken();
+    if (!currentRefresh) {
       return null;
     }
 
-    try {
-      const response = await this.axiosInstance.request({
-        method: ApiCallType.GET,
-        url: `${baseUrl}/api/v1/token`,
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        params: {
-          Usuario: usuario,
-          Codigo_Empresa: codigoEmpresa,
-          Nome_Empresa: nomeEmpresa,
-          Chave_Api: '',
-          IdGuid: '',
-          Tipo: 2,
-          RetornarComoXml: false,
-        },
-      });
+    this.refreshPromise = (async () => {
+      try {
+        const response = await this.axiosInstance.request({
+          method: ApiCallType.POST,
+          url: `${baseUrl}/api/v1/auth/refresh`,
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          data: { refreshToken: currentRefresh },
+        });
 
-      const payload = response.data as any;
-      const token = payload?.token || payload?.Token || payload?.data?.token;
-      if (!token) return null;
+        const payload = response.data as any;
+        const newToken = payload?.token || payload?.Token;
+        const newRefresh = payload?.refreshToken || payload?.RefreshToken;
+        const expiresIn = Number(payload?.expiresIn || payload?.ExpiresIn || 0);
+        if (!newToken) return null;
 
-      GlobalConfig.setJwToken(String(token));
-      return String(token);
-    } catch {
-      return null;
-    }
+        GlobalConfig.setAuthTokens(String(newToken), newRefresh ? String(newRefresh) : undefined, expiresIn || undefined);
+        return String(newToken);
+      } catch {
+        return null;
+      } finally {
+        this.refreshPromise = null;
+      }
+    })();
+
+    return this.refreshPromise;
   }
 
   private handleDisconnected(): void {
@@ -242,7 +253,7 @@ class ApiManager {
       window.dispatchEvent(
         new CustomEvent('qserpx:toast', {
           detail: {
-            message: 'Desconectado do servidor. Faça login novamente.',
+            message: 'Sessão expirada ou desconectada. Faça login novamente.',
             type: 'error',
             duration: 2500,
           },
@@ -254,7 +265,7 @@ class ApiManager {
 
     try {
       const currentPath = window.location.pathname;
-      if (currentPath !== ROUTES.login) {
+      if (currentPath !== ROUTES.login && currentPath !== ROUTES.configInicial) {
         window.setTimeout(() => {
           window.location.assign(ROUTES.login);
         }, 900);

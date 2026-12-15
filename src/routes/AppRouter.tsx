@@ -21,10 +21,10 @@ import { NotaFiscalServicoPage } from '../features/servico/pages/NotaFiscalServi
 import { NotaFiscalAjustePage } from '../features/fiscal/pages/NotaFiscalAjustePage';
 import { FaturamentoPage } from '../features/fiscal/pages/FaturamentoPage';
 import { ApuracaoReformaTributariaPage } from '../features/fiscal/pages/ApuracaoReformaTributariaPage';
+import { AtualizarAliquotasLotePage } from '../features/fiscal/pages/AtualizarAliquotasLotePage';
 import { PedidoCompraLiberacaoPage } from '../features/compras/pages/PedidoCompraLiberacaoPage';
 import { ClientesPage } from '../features/basico/pages/ClientesPage';
 import { ServicosPage } from '../features/basico/pages/ServicosPage';
-import { AlmoxarifadoPage } from '../features/basico/pages/AlmoxarifadoPage';
 import { TributacaoMaterialPage } from '../features/basico/pages/TributacaoMaterialPage';
 import { SessoesPage } from '../features/seguranca/pages/SessoesPage';
 import { TipoApontamentoPage } from '../features/seguranca/pages/TipoApontamentoPage';
@@ -123,10 +123,11 @@ export function AppRouter() {
           <Route path={ROUTES.fiscalNotaAjuste} element={<NotaFiscalAjustePage />} />
           <Route path={ROUTES.fiscalFaturamento} element={<FaturamentoPage />} />
           <Route path={ROUTES.fiscalApuracaoReformaTributaria} element={<ApuracaoReformaTributariaPage />} />
+          <Route path={ROUTES.fiscalAliquotasLote} element={<AtualizarAliquotasLotePage />} />
           <Route path={ROUTES.comprasPedidoLiberacao} element={<PedidoCompraLiberacaoPage />} />
           <Route path={ROUTES.basicoClientes} element={<ClientesPage />} />
           <Route path={ROUTES.basicoServicos} element={<ServicosPage />} />
-          <Route path={ROUTES.basicoAlmoxarifado} element={<AlmoxarifadoPage />} />
+          <Route path={ROUTES.basicoAlmoxarifado} element={<Navigate to={ROUTES.home} replace />} />
           <Route path={ROUTES.basicoTributacaoMaterial} element={<TributacaoMaterialPage />} />
           <Route path={ROUTES.segurancaUsuarios} element={<UsuariosPage />} />
           <Route path={ROUTES.segurancaTipoApontamento} element={<TipoApontamentoPage />} />

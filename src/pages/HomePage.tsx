@@ -121,6 +121,7 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
     DOC001: ROUTES.fiscalNotaAjuste,
     DOC002: ROUTES.fiscalApuracaoReformaTributaria,
     DOC003: ROUTES.fiscalFaturamento,
+    FIS001: ROUTES.fiscalAliquotasLote,
     MAN001: ROUTES.manutencaoOrdens,
   };
 
@@ -150,7 +151,6 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
       ? ROUTES.comprasPedidoLiberacao
       : undefined) ||
     (normalizedTitle.includes('cliente') ? ROUTES.basicoClientes : undefined) ||
-    (normalizedTitle.includes('almoxarif') ? ROUTES.basicoAlmoxarifado : undefined) ||
     ((normalizedTitle.includes('tributacao') || normalizedTitle.includes('tributa')) && normalizedTitle.includes('material')
       ? ROUTES.basicoTributacaoMaterial
       : undefined) ||
@@ -159,6 +159,9 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
       : undefined) ||
     (normalizedTitle.includes('solicitacao') && normalizedTitle.includes('diversa')
       ? ROUTES.pcpSolicitacaoNfDiversa
+      : undefined) ||
+    (normalizedTitle.includes('aliquota') && normalizedTitle.includes('lote')
+      ? ROUTES.fiscalAliquotasLote
       : undefined) ||
     (normalizedTitle.includes('nota') && normalizedTitle.includes('ajuste')
       ? ROUTES.fiscalNotaAjuste

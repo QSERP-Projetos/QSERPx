@@ -12,7 +12,7 @@ import { useDynamicMenu } from '../hooks/useDynamicMenu';
 import { useToast } from '../contexts/ToastContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { GlobalConfig } from '../services/globalConfig';
-import { verificarSessaoCall, logoutCall } from '../services/apiCalls';
+import { verificarSessaoCall, logoutCall, authLogoutCall } from '../services/apiCalls';
 import { ModalHeaderActions } from '../components/ModalHeaderActions';
 
 const resolveRouteFromTransaction = (transactionCode: string, title: string): string | undefined => {
@@ -53,6 +53,7 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
     DOC001: ROUTES.fiscalNotaAjuste,
     DOC002: ROUTES.fiscalApuracaoReformaTributaria,
     DOC003: ROUTES.fiscalFaturamento,
+    FIS001: ROUTES.fiscalAliquotasLote,
     MAN001: ROUTES.manutencaoOrdens,
     FIN001: ROUTES.financeiroContasReceber,
     QSA001: ROUTES.qsAtualiza,
@@ -88,12 +89,14 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
       ? ROUTES.comprasPedidoLiberacao
       : undefined) ||
     (normalizedTitle.includes('cliente') ? ROUTES.basicoClientes : undefined) ||
-    (normalizedTitle.includes('almoxarif') ? ROUTES.basicoAlmoxarifado : undefined) ||
     ((normalizedTitle.includes('tributacao') || normalizedTitle.includes('tributa')) && normalizedTitle.includes('material')
       ? ROUTES.basicoTributacaoMaterial
       : undefined) ||
     (normalizedTitle.includes('solicitacao') && normalizedTitle.includes('diversa')
       ? ROUTES.pcpSolicitacaoNfDiversa
+      : undefined) ||
+    (normalizedTitle.includes('aliquota') && normalizedTitle.includes('lote')
+      ? ROUTES.fiscalAliquotasLote
       : undefined) ||
     (normalizedTitle.includes('nota') && normalizedTitle.includes('ajuste')
       ? ROUTES.fiscalNotaAjuste
@@ -270,12 +273,16 @@ export function AppShellLayout() {
 
     const baseUrl = GlobalConfig.getBaseUrl();
     const token = GlobalConfig.getJwToken();
+    const refreshToken = GlobalConfig.getRefreshToken();
     const codigoEmpresa = GlobalConfig.getCodEmpresa();
     const idSessao = GlobalConfig.getIdSessaoUsuario();
 
     try {
       if (baseUrl && token && codigoEmpresa && idSessao) {
         await logoutCall(baseUrl, codigoEmpresa, idSessao, token);
+      }
+      if (baseUrl && refreshToken) {
+        await authLogoutCall(baseUrl, token, refreshToken);
       }
     } catch {
       showToast('Não foi possível finalizar a sessão no servidor. Encerrando localmente.', 'info');

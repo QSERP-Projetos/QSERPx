@@ -14,10 +14,8 @@ import { APP_NAME, APP_VERSION } from '../constants/appInfo';
 import { ROUTES } from '../constants/routes';
 import { GlobalConfig } from '../services/globalConfig';
 import {
+  authLoginCall,
   healthCheckCall,
-  loginCall,
-  loginUsuarioCall,
-  tokenCall,
 } from '../services/apiCalls';
 import { completeCompanySession } from '../services/authFlow';
 import { useTheme } from '../contexts/ThemeContext';
@@ -100,39 +98,22 @@ export function LoginPage() {
         return;
       }
 
-      const tokenTipo1Resp = await tokenCall(baseUrl, {
-        usuario: '',
-        nomeEmpresa: '',
-        codigoEmpresa: 0,
-        chaveApi: '',
-        idGuid: '',
-        tipo: 1,
-      });
-
-      const tokenTipo1 =
-        (tokenTipo1Resp.data as any)?.token ||
-        (tokenTipo1Resp.data as any)?.Token ||
-        (tokenTipo1Resp.data as any)?.data?.token;
-
-      if (!tokenTipo1Resp.succeeded || !tokenTipo1) {
-        showToast('Falha ao gerar token.', 'error');
-        return;
-      }
-
-      GlobalConfig.setJwToken(tokenTipo1);
-
       const usuarioUpper = emailTrimmed.toUpperCase();
-      GlobalConfig.setUsuario(usuarioUpper);
-
-      const loginResp = await loginCall(baseUrl, tokenTipo1, usuarioUpper, password);
+      const loginResp = await authLoginCall(baseUrl, usuarioUpper, password);
       const loginData = (loginResp.data as any) || {};
       const loginJsonBody = (loginResp.jsonBody as any) || {};
       const loginMessage = loginData?.message || loginJsonBody?.message;
+      const tokenTipo1 = loginData?.token || loginJsonBody?.token || '';
+      const refreshToken = loginData?.refreshToken || loginJsonBody?.refreshToken || '';
+      const expiresIn = Number(loginData?.expiresIn || loginJsonBody?.expiresIn || 0);
 
-      if (!loginResp.succeeded || loginMessage) {
+      if (!loginResp.succeeded || !tokenTipo1) {
         showToast(loginMessage || 'Falha na autenticação.', 'error');
         return;
       }
+
+      GlobalConfig.setUsuario(usuarioUpper);
+      GlobalConfig.setAuthTokens(String(tokenTipo1), String(refreshToken || ''), expiresIn || undefined);
 
       const codigoUsuarioDetalhe = String(
         loginData?.codigo_Usuario ??
@@ -203,8 +184,7 @@ export function LoginPage() {
         }
       }
 
-      const loginUsuarioResp = await loginUsuarioCall(baseUrl, tokenTipo1, usuarioUpper);
-      const empresas = (loginUsuarioResp.data as any) || [];
+      const empresas = (loginData?.empresas ?? loginJsonBody?.empresas ?? []) as any[];
 
       if (!Array.isArray(empresas) || empresas.length === 0) {
         showToast('Nenhuma empresa retornada para este usuário.', 'error');
@@ -215,7 +195,6 @@ export function LoginPage() {
         navigate(ROUTES.selectCompany, {
           state: {
             usuario: usuarioUpper,
-            senha: password,
             baseUrl,
             token: tokenTipo1,
             empresas,

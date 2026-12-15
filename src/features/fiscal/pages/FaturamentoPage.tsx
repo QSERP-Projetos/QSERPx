@@ -812,6 +812,18 @@ export function FaturamentoPage() {
         open={notaXml !== null}
         nota={notaXml}
         onClose={() => setNotaXml(null)}
+        onXmlSaved={() => void carregarNotas()}
+        onTransmitted={(info) => {
+          void carregarNotas();
+          void carregarCombos();
+          if (info.autorizada && notaXml) {
+            setNotaDanfe({
+              numNotaFiscal: notaXml.numNotaFiscal,
+              serNotaFiscal: notaXml.serNotaFiscal,
+              tipoDanfePadrao: combos?.tipoDanfePadrao ?? 5,
+            });
+          }
+        }}
       />
 
       <FaturamentoDetalheNotaModal

@@ -2,12 +2,12 @@ import {
   acoesUsuariosCall,
   adicionarLicencaCall,
   adicionarSessaoSistemaCall,
+  authSelectCompanyCall,
   buscarNumeroHDCall,
   consultaLicencaCall,
   inserirOuAtualizarTransacaoCall,
   inserirTransacoesSistemaAcaoCall,
   obterUsuariosTransacoesSistemaCall,
-  tokenCall,
   usuarioDetalheCall,
 } from './apiCalls';
 import { buscaLicencaCliente, licencaPorHd, licencaTransacoesAcao } from './supabaseQueries';
@@ -72,25 +72,20 @@ export const completeCompanySession = async ({
   // Tipo de menu e preferencia local do front-end (por usuario), nao vem do banco.
   GlobalConfig.aplicarTipoMenuUsuario(usuario);
 
-  const tokenTipo2Resp = await tokenCall(baseUrl, {
-    usuario,
-    nomeEmpresa: nomeFantasia,
-    codigoEmpresa: Number(codigoEmpresa),
-    chaveApi: '',
-    idGuid: '',
-    tipo: 2,
-  });
+  const selectCompanyResp = await authSelectCompanyCall(baseUrl, tokenTipo1, Number(codigoEmpresa));
+  const selectPayload = (selectCompanyResp.data as any) || {};
+  const tokenTipo2 = selectPayload?.token || selectPayload?.Token || '';
+  const refreshToken = selectPayload?.refreshToken || selectPayload?.RefreshToken || '';
+  const expiresIn = Number(selectPayload?.expiresIn || selectPayload?.ExpiresIn || 0);
 
-  const tokenTipo2 =
-    (tokenTipo2Resp.data as any)?.token ||
-    (tokenTipo2Resp.data as any)?.Token ||
-    (tokenTipo2Resp.data as any)?.data?.token;
-
-  if (!tokenTipo2Resp.succeeded || !tokenTipo2) {
-    return { success: false, message: 'Falha ao gerar token (tipo 2).' };
+  if (!selectCompanyResp.succeeded || !tokenTipo2) {
+    return {
+      success: false,
+      message: selectPayload?.message || 'Falha ao autenticar empresa selecionada.',
+    };
   }
 
-  GlobalConfig.setJwToken(tokenTipo2);
+  GlobalConfig.setAuthTokens(String(tokenTipo2), refreshToken ? String(refreshToken) : undefined, expiresIn || undefined);
 
   const hdResp = await buscarNumeroHDCall(baseUrl, tokenTipo1, false);
   const numHD = (hdResp.data as any)?.num_HD || (hdResp.data as any)?.num_hd;
