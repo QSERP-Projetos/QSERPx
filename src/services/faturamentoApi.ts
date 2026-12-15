@@ -35,6 +35,7 @@ export interface NaturezaOperacaoFaturamentoDto {
   geraOperFinanc: boolean;
   icmsSobreFrete: boolean;
   icmsSobreIpi: boolean;
+  icmsSobreIbsCbs?: boolean;
   tipoOperacao: number;
   atualizaEstoque: boolean;
   baixaPrograma: boolean;
