@@ -7,6 +7,7 @@ import {
   IoSendOutline,
   IoSyncOutline,
   IoTrashOutline,
+  IoWarningOutline,
 } from 'react-icons/io5';
 import { ModalHeaderActions } from '../../../components/ModalHeaderActions';
 import { SearchableSelect } from '../../../components/SearchableSelect';
@@ -238,6 +239,7 @@ export function FaturamentoXmlEditorModal({
   const { showToast } = useToast();
   const obrig = useRequiredFields();
   const titleId = useId();
+  const confirmTransmitTitleId = useId();
   const formId = useId();
   const [aba, setAba] = useState<XmlEditorTab>('ide');
   const [itemIdx, setItemIdx] = useState(0);
@@ -247,10 +249,12 @@ export function FaturamentoXmlEditorModal({
   const [salvando, setSalvando] = useState(false);
   const [transmitindo, setTransmitindo] = useState(false);
   const [sincronizando, setSincronizando] = useState(false);
+  const [confirmTransmitOpen, setConfirmTransmitOpen] = useState(false);
 
   useEffect(() => {
     if (!open || !xmlInicial) return;
     obrig.reset();
+    setConfirmTransmitOpen(false);
     setAba('ide');
     setItemIdx(0);
     setItemSubTab('prod');
@@ -267,11 +271,17 @@ export function FaturamentoXmlEditorModal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !salvando && !transmitindo && !sincronizando) onClose();
+      if (e.key === 'Escape' && !salvando && !transmitindo && !sincronizando) {
+        if (confirmTransmitOpen) {
+          setConfirmTransmitOpen(false);
+        } else {
+          onClose();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, salvando, transmitindo, sincronizando, onClose]);
+  }, [open, salvando, transmitindo, sincronizando, confirmTransmitOpen, onClose]);
 
   const xmlPreview = useMemo(() => {
     if (!model || aba !== 'preview') return '';
@@ -388,7 +398,14 @@ export function FaturamentoXmlEditorModal({
     }
   };
 
+  const handleSolicitarSalvarETransmitir = () => {
+    if (!model || bloqueadaEdicao || ocupado) return;
+    if (!validarObrigatorios(model)) return;
+    setConfirmTransmitOpen(true);
+  };
+
   const handleSalvarETransmitir = async () => {
+    setConfirmTransmitOpen(false);
     if (!model) return;
     const xmlFinal = await handleSalvar();
     if (!xmlFinal) return;
@@ -410,6 +427,7 @@ export function FaturamentoXmlEditorModal({
   };
 
   return (
+    <>
     <section className="modal-backdrop modal-backdrop--nested" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <article className="modal-card modal-card--wide">
         <header className="modal-card__header">
@@ -2188,7 +2206,7 @@ export function FaturamentoXmlEditorModal({
                 className="primary-button"
                 disabled={ocupado || bloqueadaEdicao}
                 title={bloqueadaEdicao ? 'Nota fiscal autorizada ou cancelada não pode ser alterada.' : undefined}
-                onClick={() => void handleSalvarETransmitir()}
+                onClick={handleSolicitarSalvarETransmitir}
               >
                 <IoSendOutline size={16} />
                 {transmitindo ? 'Transmitindo...' : 'Salvar e Transmitir (SEFAZ)'}
@@ -2234,5 +2252,56 @@ export function FaturamentoXmlEditorModal({
         </footer>
       </article>
     </section>
+
+    {confirmTransmitOpen && (
+      <section
+        className="modal-backdrop modal-backdrop--nested"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={confirmTransmitTitleId}
+      >
+        <article className="modal-card" style={{ maxWidth: 500 }}>
+          <header className="modal-card__header">
+            <h2 id={confirmTransmitTitleId}>{`Confirmar transmissão - NF ${nota.numNotaFiscal}/${nota.serNotaFiscal}`}</h2>
+            <ModalHeaderActions
+              onClose={() => setConfirmTransmitOpen(false)}
+              expandable={false}
+              disabled={ocupado}
+            />
+          </header>
+
+          <div className="module-form fat-modal-body">
+            <div className="fat-danger-box" role="alert">
+              <IoWarningOutline size={18} />
+              <span>
+                Você já realizou a atualização da nota fiscal (botão &quot;Atualizar Nota Fiscal&quot;)? Após a
+                autorização na SEFAZ, não será mais possível alterar ou sincronizar os dados da nota fiscal no sistema.
+              </span>
+            </div>
+          </div>
+
+          <footer className="modal-card__footer" style={{ flexWrap: 'nowrap' }}>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => void handleSalvarETransmitir()}
+              disabled={ocupado}
+            >
+              <IoSendOutline size={16} />
+              Sim, transmitir
+            </button>
+            <button
+              type="button"
+              className="secondary-button modal-card__close"
+              onClick={() => setConfirmTransmitOpen(false)}
+              disabled={ocupado}
+            >
+              Não, voltar
+            </button>
+          </footer>
+        </article>
+      </section>
+    )}
+    </>
   );
 }
