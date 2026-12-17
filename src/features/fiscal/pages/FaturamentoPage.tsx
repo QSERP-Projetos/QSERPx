@@ -136,11 +136,13 @@ export function FaturamentoPage() {
   const [filaRefreshTrigger, setFilaRefreshTrigger] = useState(0);
   const [vendaOsNum, setVendaOsNum] = useState<number | null>(null);
   const [diversaSolicNum, setDiversaSolicNum] = useState<number | null>(null);
+  const [modoGrupoPisCofins, setModoGrupoPisCofins] = useState<string>('');
 
   const carregarCombos = useCallback(async () => {
     try {
       const data = await obterCombosFaturamento();
       setCombos(data);
+      setModoGrupoPisCofins(data.modoGrupoPisCofins);
     } catch (err: any) {
       showToast(err?.message || 'Erro ao carregar parâmetros de faturamento.', 'error');
     }
@@ -892,6 +894,7 @@ export function FaturamentoPage() {
         combos={combos}
         onClose={() => setDiversaSolicNum(null)}
         onEmitida={(numNf, serNf, _msg, info) => handleNotaEmitida(numNf, serNf, info)}
+        modoGrupoPisCofins={modoGrupoPisCofins}
       />
 
       <FaturamentoDanfeEscolhaModal
