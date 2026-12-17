@@ -15,6 +15,7 @@ import { ROUTES } from '../constants/routes';
 import { GlobalConfig } from '../services/globalConfig';
 import {
   authLoginCall,
+  executarMigrationCall,
   healthCheckCall,
 } from '../services/apiCalls';
 import { completeCompanySession } from '../services/authFlow';
@@ -114,6 +115,15 @@ export function LoginPage() {
 
       GlobalConfig.setUsuario(usuarioUpper);
       GlobalConfig.setAuthTokens(String(tokenTipo1), String(refreshToken || ''), expiresIn || undefined);
+
+      // Endpoint exige JWT (.RequireAuthorization); executa logo após obter o token,
+      // antes das telas do sistema consultarem as entidades EF Core.
+      // Se a API já executou nesta instância, retorna imediatamente com executouAgora = false (visível no F12).
+      try {
+        await executarMigrationCall(baseUrl, undefined, false, String(tokenTipo1));
+      } catch {
+        // não bloqueia o fluxo de login
+      }
 
       const codigoUsuarioDetalhe = String(
         loginData?.codigo_Usuario ??

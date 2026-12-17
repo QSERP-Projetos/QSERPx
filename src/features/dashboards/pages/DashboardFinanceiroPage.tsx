@@ -196,6 +196,21 @@ const getContaFinanceiraLabel = (item: FinanceiroApiItem) => {
   return `Conta ${contaFinanceiraNumero}`;
 };
 
+const getContaFinanceiraLabelByNivel = (
+  item: FinanceiroApiItem,
+  nivel: 'analitica' | 'sintetica_n1' | 'sintetica_n2',
+) => {
+  if (nivel === 'sintetica_n1') {
+    const descN1 = String(item?.Descricao_Conta_N1 ?? item?.descricao_Conta_N1 ?? '').trim();
+    if (descN1) return descN1;
+  }
+  if (nivel === 'sintetica_n2') {
+    const descN2 = String(item?.Descricao_Conta_N2 ?? item?.descricao_Conta_N2 ?? '').trim();
+    if (descN2) return descN2;
+  }
+  return getContaFinanceiraLabel(item);
+};
+
 const getValorAtrasoFinanceiro = (item: FinanceiroApiItem) =>
   toNumber(
     item?.Valor_Atraso ??
@@ -458,6 +473,8 @@ export function DashboardFinanceiroPage() {
   const [mainChartCollapsed, setMainChartCollapsed] = useState(false);
   const [topChartCollapsed, setTopChartCollapsed] = useState(false);
   const [showAllTopReceitas, setShowAllTopReceitas] = useState(false);
+  const [nivelDespesaConta, setNivelDespesaConta] = useState<'analitica' | 'sintetica_n1' | 'sintetica_n2'>('analitica');
+  const [showAllDespesasConta, setShowAllDespesasConta] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
@@ -702,22 +719,25 @@ export function DashboardFinanceiroPage() {
     return topReceitasRows.slice(0, 10);
   }, [showAllTopReceitas, topReceitasRows]);
 
-  const despesasPorContaRows = useMemo<DashboardRow[]>(() => {
+  const despesasPorContaAllRows = useMemo<DashboardRow[]>(() => {
     const grouped = new Map<string, DashboardRow>();
 
     for (const rawItem of filteredPayload.FluxoCaixaDespesas ?? []) {
       const item = (rawItem ?? {}) as FinanceiroApiItem;
-      const label = getContaFinanceiraLabel(item);
+      const label = getContaFinanceiraLabelByNivel(item, nivelDespesaConta);
       const info = { key: normalizeText(label) || 'sem-conta', label };
       const current = grouped.get(info.key) || { key: info.key, label: info.label, valor: 0 };
       current.valor = Number(current.valor ?? 0) + toNumber(item?.Valor_Mov ?? item?.valor_Mov ?? item?.valorMov ?? 0);
       grouped.set(info.key, current);
     }
 
-    return Array.from(grouped.values())
-      .sort((a, b) => Number(b.valor ?? 0) - Number(a.valor ?? 0))
-      .slice(0, 10);
-  }, [filteredPayload.FluxoCaixaDespesas]);
+    return Array.from(grouped.values()).sort((a, b) => Number(b.valor ?? 0) - Number(a.valor ?? 0));
+  }, [filteredPayload.FluxoCaixaDespesas, nivelDespesaConta]);
+
+  const despesasPorContaRows = useMemo<DashboardRow[]>(() => {
+    if (showAllDespesasConta) return despesasPorContaAllRows;
+    return despesasPorContaAllRows.slice(0, 10);
+  }, [despesasPorContaAllRows, showAllDespesasConta]);
 
   const topReceitasSeries = useMemo<DashboardSeries[]>(() => [{ key: 'valor', label: 'Receitas', color: 'var(--status-info)', format: 'currency' }], []);
   const topDespesasSeries = useMemo<DashboardSeries[]>(() => [{ key: 'valor', label: 'Despesas', color: 'var(--status-danger)', format: 'currency' }], []);
@@ -1101,7 +1121,33 @@ export function DashboardFinanceiroPage() {
                       </article>
 
                       <article className="dashboard-financeiro-top-pies__card">
-                        <h3>Despesas por conta financeira</h3>
+                        <div className="dashboard-financeiro-top-pies__card-header">
+                          <h3>Despesas por conta financeira</h3>
+                          <div className="dashboard-financeiro-top-pies__card-controls">
+                            <SearchableSelect
+                              className="dashboard-financeiro-top-pies__select"
+                              ariaLabel="Visão das despesas por conta financeira"
+                              enableSearch={false}
+                              minDropdownWidth={195}
+                              value={nivelDespesaConta}
+                              onChange={(value) => setNivelDespesaConta(value as 'analitica' | 'sintetica_n1' | 'sintetica_n2')}
+                              options={[
+                                { value: 'analitica', label: 'Analítica' },
+                                { value: 'sintetica_n1', label: 'Sintética (Nível 1)' },
+                                { value: 'sintetica_n2', label: 'Sintética (Nível 2)' },
+                              ]}
+                            />
+                            {despesasPorContaAllRows.length > 10 ? (
+                              <button
+                                type="button"
+                                className="secondary-button dashboard-financeiro-top-pies__toggle"
+                                onClick={() => setShowAllDespesasConta((prev) => !prev)}
+                              >
+                                {showAllDespesasConta ? 'Top 10' : 'Ver todos'}
+                              </button>
+                            ) : null}
+                          </div>
+                        </div>
                         {despesasPorContaRows.length > 0 ? (
                           <DashboardChart chartType="pie" rows={despesasPorContaRows} series={topDespesasSeries} xKey="label" />
                         ) : (

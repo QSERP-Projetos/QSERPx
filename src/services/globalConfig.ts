@@ -18,6 +18,7 @@ type SessionData = {
   tipoApontProd: string;
   tipoApontMaoObra: string;
   tipoParadaMaquina: string;
+  tipoPreparacaoMaquina: string;
   permitirApontamentoSemOperacao: boolean;
   tipoMenuSistema: 'padrao' | 'simplificado';
 };
@@ -59,6 +60,7 @@ const defaultSession: SessionData = {
   tipoApontProd: 'Apontamento Padrão',
   tipoApontMaoObra: 'Apontamento Padrão',
   tipoParadaMaquina: 'Apontamento Padrão',
+  tipoPreparacaoMaquina: 'Apontamento Padrão',
   permitirApontamentoSemOperacao: false,
   tipoMenuSistema: 'padrao',
 };
@@ -214,6 +216,7 @@ export class GlobalConfig {
         tipoApontProd: parsed.tipoApontProd || parsed.tipoApontProd || 'Apontamento Padrão',
         tipoApontMaoObra: parsed.tipoApontMaoObra || parsed.tipoApontMaoObra || 'Apontamento Padrão',
         tipoParadaMaquina: parsed.tipoParadaMaquina || 'Apontamento Padrão',
+        tipoPreparacaoMaquina: parsed.tipoPreparacaoMaquina || 'Apontamento Padrão',
         permitirApontamentoSemOperacao: Boolean(parsed.permitirApontamentoSemOperacao),
         tipoMenuSistema: normalizeTipoMenuSistema(parsed.tipoMenuSistema),
       };
@@ -457,6 +460,15 @@ export class GlobalConfig {
 
   static getTipoParadaMaquina(): string {
     return this.session.tipoParadaMaquina;
+  }
+
+  static setTipoPreparacaoMaquina(value: string): void {
+    this.session.tipoPreparacaoMaquina = value;
+    void this.saveSession();
+  }
+
+  static getTipoPreparacaoMaquina(): string {
+    return this.session.tipoPreparacaoMaquina || 'Apontamento Padrão';
   }
 
   static setPermitirApontamentoSemOperacao(value: boolean): void {

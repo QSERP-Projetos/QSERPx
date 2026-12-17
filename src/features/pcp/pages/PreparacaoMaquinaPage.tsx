@@ -6,6 +6,7 @@ import {
   IoCloseCircleOutline,
   IoFilterOutline,
   IoRefreshOutline,
+  IoTimeOutline,
 } from 'react-icons/io5';
 import { ROUTES } from '../../../constants/routes';
 import { useToast } from '../../../contexts/ToastContext';
@@ -17,7 +18,10 @@ import { SearchableSelect } from '../../../components/SearchableSelect';
 import { GlobalConfig } from '../../../services/globalConfig';
 import {
   buscaOFCall,
+  cancelarPreparacaoMaquinaCall,
+  finalizarPreparacaoMaquinaCronometroCall,
   incluirPreparacaoMaquinaCall,
+  incluirPreparacaoMaquinaCronometroCall,
   listPreparacaoMaquinaCall,
   listaFuncionariosCall,
   listaMaquinasCall,
@@ -104,6 +108,16 @@ type SelectOption = { value: string; label: string };
 type FormErrors = {
   numOrdem?: string;
   numOperacao?: string;
+  numMaquina?: string;
+};
+
+const isCronometroPreparacao = (value?: string) => {
+  const normalized = String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+  return normalized.includes('cronometro');
 };
 type FiltroErrors = {
   dataInicio?: string;
@@ -123,10 +137,12 @@ const SITUACAO_APONT_OPTIONS: SelectOption[] = [
 
 const getSituacaoApontLabel = (situacaoValue: any) => {
   const code = Number(situacaoValue);
-  if (code === 1) return 'Aberta';
-  if (code === 2) return 'Impressa';
+  if (code === 0) return 'Pendente';
+  if (code === 1) return 'Concluída';
+  if (code === 2) return 'Processando';
+  if (code === 3) return 'Confirmada';
   if (code === 7) return 'Suspensa';
-  if (code === 8) return 'Encerrada';
+  if (code === 8) return 'Estornada';
   if (code === 9) return 'Cancelada';
   return '-';
 };
@@ -171,16 +187,20 @@ const resolvePreparacaoListRow = (row: any) => {
   );
 
   return {
+    numApont: Number(getFirstFilledValue(row, ['num_Apont', 'Num_Apont', 'numApont']) ?? 0),
     ordem: String(getFirstFilledValue(row, ['num_Ordem', 'Num_Ordem']) ?? '-'),
     operacao: String(getFirstFilledValue(row, ['num_Operacao', 'Num_Operacao']) ?? '-'),
     maquina: String(getFirstFilledValue(row, ['num_Maquina', 'Num_Maquina']) ?? '-'),
+    descricaoMaquina: String(getFirstFilledValue(row, ['descricao_Portug', 'Descricao_Portug']) ?? '').trim(),
     inicioData:
       inicioDataHora.date || formatDateLabel(getFirstFilledValue(row, ['data_Inicio', 'Data_Inicio', 'data_Apont', 'Data_Apont'])),
     inicioHora: inicioDataHora.time || String(getFirstFilledValue(row, ['hora_Inicio', 'Hora_Inicio']) ?? '').trim(),
     fimData: fimDataHora.date || formatDateLabel(getFirstFilledValue(row, ['data_Fim', 'Data_Fim', 'data_Apont', 'Data_Apont'])),
     fimHora: fimDataHora.time || String(getFirstFilledValue(row, ['hora_Fim', 'Hora_Fim']) ?? '').trim(),
+    numRegistro: String(getFirstFilledValue(row, ['num_Registro', 'Num_Registro']) ?? '').trim(),
     usuario: String(getFirstFilledValue(row, ['nome_Func', 'nomeFunc', 'usuario', 'Usuario']) ?? '-'),
     situacaoCodigo: Number(getFirstFilledValue(row, ['situacao_Apont', 'Situacao_Apont']) ?? 0),
+    origemCodigo: Number(getFirstFilledValue(row, ['origem_Apont', 'Origem_Apont']) ?? 6),
   };
 };
 
@@ -244,6 +264,16 @@ export function PreparacaoMaquinaPage() {
   const initialLoadRef = useRef(false);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [finalizarOpen, setFinalizarOpen] = useState(false);
+  const [finalizarRow, setFinalizarRow] = useState<any | null>(null);
+  const [finalizarNumRegistro, setFinalizarNumRegistro] = useState('');
+  const [finalizando, setFinalizando] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
+  const [confirmarCancelamento, setConfirmarCancelamento] = useState(false);
+  const [detalheOpen, setDetalheOpen] = useState(false);
+  const [detalheRow, setDetalheRow] = useState<any | null>(null);
+
+  const preparacaoCronometro = isCronometroPreparacao(GlobalConfig.getTipoPreparacaoMaquina());
   const [form, setForm] = useState({
     numOrdem: '',
     numMaquina: '',
@@ -407,9 +437,9 @@ export function PreparacaoMaquinaPage() {
   }, []);
 
   useEffect(() => {
-    if (!modalOpen) return;
+    if (!modalOpen && !finalizarOpen) return;
     void carregarFuncionariosModal();
-  }, [carregarFuncionariosModal, modalOpen]);
+  }, [carregarFuncionariosModal, finalizarOpen, modalOpen]);
 
   const handleBlurOF = useCallback(async () => {
     const baseUrl = GlobalConfig.getBaseUrl();
@@ -470,6 +500,9 @@ export function PreparacaoMaquinaPage() {
     if (!form.numOperacao.trim()) {
       nextErrors.numOperacao = 'Operação é obrigatória.';
     }
+    if (preparacaoCronometro && !form.numMaquina.trim()) {
+      nextErrors.numMaquina = 'Máquina é obrigatória no modo cronômetro.';
+    }
 
     setFormErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
@@ -478,25 +511,33 @@ export function PreparacaoMaquinaPage() {
 
     setSaving(true);
     try {
-      const resp = await incluirPreparacaoMaquinaCall(baseUrl, token, {
+      const payload = {
         codigoEmpresa,
         numOrdem: form.numOrdem,
         numOperacao: Number(form.numOperacao) || 0,
-        dataInicSetup: form.dataInicio,
-        horaInicSetup: form.horaInicio,
-        dataFimSetup: form.dataFim,
-        horaFimSetup: form.horaFim,
+        dataInicSetup: preparacaoCronometro ? '' : form.dataInicio,
+        horaInicSetup: preparacaoCronometro ? '' : form.horaInicio,
+        dataFimSetup: preparacaoCronometro ? '' : form.dataFim,
+        horaFimSetup: preparacaoCronometro ? '' : form.horaFim,
         numRegistro: form.numRegistro,
         numMaquina: form.numMaquina,
         usuario: GlobalConfig.getUsuario(),
-      });
+      };
+      const resp = preparacaoCronometro
+        ? await incluirPreparacaoMaquinaCronometroCall(baseUrl, token, payload)
+        : await incluirPreparacaoMaquinaCall(baseUrl, token, payload);
 
       if (!resp.succeeded) {
         showToast(getApiErrorMessage(resp, 'Falha ao incluir preparação de máquina.'), 'error');
         return;
       }
 
-      showToast('Preparação de máquina incluída com sucesso.', 'success');
+      showToast(
+        preparacaoCronometro
+          ? 'Preparação de máquina iniciada em modo cronômetro com sucesso.'
+          : 'Preparação de máquina incluída com sucesso.',
+        'success',
+      );
       setModalOpen(false);
       void carregar();
     } catch (error: any) {
@@ -505,6 +546,110 @@ export function PreparacaoMaquinaPage() {
       setSaving(false);
     }
   };
+
+  const abrirFinalizarCronometro = (row: any) => {
+    const atual = resolvePreparacaoListRow(row);
+    setFinalizarRow(row);
+    setFinalizarNumRegistro(atual.numRegistro || '');
+    setConfirmarCancelamento(false);
+    setFinalizarOpen(true);
+  };
+
+  const abrirConsulta = (row: any) => {
+    setDetalheRow(row);
+    setConfirmarCancelamento(false);
+    setDetalheOpen(true);
+  };
+
+  const handleFinalizarCronometro = async () => {
+    const baseUrl = GlobalConfig.getBaseUrl();
+    const token = GlobalConfig.getJwToken();
+    const codigoEmpresa = GlobalConfig.getCodEmpresa();
+
+    if (!baseUrl || !token || !codigoEmpresa || !finalizarRow) {
+      showToast('Sessão inválida para finalizar preparação.', 'error');
+      return;
+    }
+
+    const atual = resolvePreparacaoListRow(finalizarRow);
+    setFinalizando(true);
+    try {
+      const resp = await finalizarPreparacaoMaquinaCronometroCall(baseUrl, token, {
+        codigoEmpresa,
+        numOrdem: atual.ordem !== '-' ? atual.ordem : '',
+        numOperacao: Number(atual.operacao) || 0,
+        numApont: atual.numApont,
+        numRegistro: finalizarNumRegistro,
+        numMaquina: atual.maquina !== '-' ? atual.maquina : '',
+        usuario: GlobalConfig.getUsuario(),
+      });
+
+      if (!resp.succeeded) {
+        showToast(getApiErrorMessage(resp, 'Falha ao finalizar preparação de máquina.'), 'error');
+        return;
+      }
+
+      showToast('Preparação de máquina finalizada com sucesso.', 'success');
+      setFinalizarOpen(false);
+      setFinalizarRow(null);
+      void carregar();
+    } catch (error: any) {
+      showToast(error?.message || 'Erro ao finalizar preparação de máquina.', 'error');
+    } finally {
+      setFinalizando(false);
+    }
+  };
+
+  const podeCancelarPreparacao = (row: any) => {
+    const atual = resolvePreparacaoListRow(row);
+    return atual.numApont > 0 && (atual.situacaoCodigo === 0 || atual.situacaoCodigo === 2 || atual.situacaoCodigo === 3);
+  };
+
+  const handleCancelarPreparacao = async (row: any, origem: 'finalizar' | 'detalhe') => {
+    const baseUrl = GlobalConfig.getBaseUrl();
+    const token = GlobalConfig.getJwToken();
+    const codigoEmpresa = GlobalConfig.getCodEmpresa();
+
+    if (!baseUrl || !token || !codigoEmpresa || !row) {
+      showToast('Sessão inválida para cancelar preparação.', 'error');
+      return;
+    }
+
+    const atual = resolvePreparacaoListRow(row);
+    setCancelando(true);
+    try {
+      const resp = await cancelarPreparacaoMaquinaCall(baseUrl, token, {
+        codigoEmpresa,
+        numApont: atual.numApont,
+        numOrdem: Number(atual.ordem) || undefined,
+        numOperacao: Number(atual.operacao) || undefined,
+        usuario: GlobalConfig.getUsuario(),
+      });
+
+      if (!resp.succeeded) {
+        showToast(getApiErrorMessage(resp, 'Falha ao cancelar preparação de máquina.'), 'error');
+        return;
+      }
+
+      showToast('Preparação de máquina cancelada com sucesso.', 'success');
+      setConfirmarCancelamento(false);
+      if (origem === 'finalizar') {
+        setFinalizarOpen(false);
+        setFinalizarRow(null);
+      } else {
+        setDetalheOpen(false);
+        setDetalheRow(null);
+      }
+      void carregar();
+    } catch (error: any) {
+      showToast(error?.message || 'Erro ao cancelar preparação de máquina.', 'error');
+    } finally {
+      setCancelando(false);
+    }
+  };
+
+  const finalizarAtual = finalizarRow ? resolvePreparacaoListRow(finalizarRow) : null;
+  const detalheAtual = detalheRow ? resolvePreparacaoListRow(detalheRow) : null;
 
   return (
     <main className="clientes-page list-layout-page">
@@ -735,11 +880,22 @@ export function PreparacaoMaquinaPage() {
                 <DataList ariaLabel="Preparações de máquina">
                   {rowsFiltradas.map((row, index) => {
                     const current = resolvePreparacaoListRow(row);
+                    const isCronometro = current.origemCodigo === 7;
+                    const cronometroPendente =
+                      isCronometro &&
+                      (current.situacaoCodigo === 0 || current.situacaoCodigo === 2 || current.situacaoCodigo === 3);
+                    const cronometroStatus = !isCronometro
+                      ? null
+                      : cronometroPendente
+                        ? 'pendente'
+                        : current.situacaoCodigo === 9
+                          ? 'cancelado'
+                          : 'concluido';
                     const situacao = getSituacaoApontLabel(current.situacaoCodigo);
 
                     return (
                       <DataListItem
-                        key={`prep-${index}`}
+                        key={`prep-${current.numApont || index}`}
                         code={current.ordem}
                         title={current.maquina}
                         subtitle={current.operacao ? `Operação ${current.operacao}` : undefined}
@@ -748,7 +904,36 @@ export function PreparacaoMaquinaPage() {
                           { label: 'Fim', value: `${current.fimData} ${current.fimHora}`.trim() || '-' },
                           { label: 'Usuário', value: current.usuario || '-' },
                         ]}
-                        status={situacao ? <StatusBadge label={situacao} /> : null}
+                        status={
+                          cronometroStatus ? (
+                            <StatusBadge
+                              tone={
+                                cronometroStatus === 'pendente'
+                                  ? 'warning'
+                                  : cronometroStatus === 'cancelado'
+                                    ? 'neutral'
+                                    : 'success'
+                              }
+                              title={
+                                cronometroStatus === 'pendente'
+                                  ? 'Preparação cronômetro pendente de finalização'
+                                  : cronometroStatus === 'cancelado'
+                                    ? 'Preparação cronômetro cancelada'
+                                    : 'Preparação cronômetro concluída'
+                              }
+                            >
+                              <IoTimeOutline size={13} aria-hidden="true" />
+                              {cronometroStatus === 'pendente'
+                                ? 'Pendente'
+                                : cronometroStatus === 'cancelado'
+                                  ? 'Cancelada'
+                                  : 'Concluído'}
+                            </StatusBadge>
+                          ) : situacao ? (
+                            <StatusBadge label={situacao} />
+                          ) : null
+                        }
+                        onOpen={() => (cronometroPendente ? abrirFinalizarCronometro(row) : abrirConsulta(row))}
                       />
                     );
                   })}
@@ -763,7 +948,7 @@ export function PreparacaoMaquinaPage() {
         <section className="modal-backdrop" role="dialog" aria-modal="true">
           <article className="modal-card modal-card--wide preparacao-maquina-modal">
             <header className="modal-card__header">
-              <h2>Nova preparação de máquina</h2>
+              <h2>Nova preparação de máquina ({preparacaoCronometro ? 'Cronômetro' : 'Normal'})</h2>
               <ModalHeaderActions onClose={() => {
                   if (saving) return;
                   setModalOpen(false);
@@ -847,14 +1032,19 @@ export function PreparacaoMaquinaPage() {
 
               <div className="form-grid-3__full preparacao-maquina-modal__maquina-func-row">
                 <label>
-                  <span>Máquina</span>
+                  <span>Máquina{preparacaoCronometro ? ' *' : ''}</span>
                   <SearchableSelect
                     value={form.numMaquina}
-                    onChange={(nextValue) => setForm((prev) => ({ ...prev, numMaquina: nextValue }))}
+                    onChange={(nextValue) => {
+                      setForm((prev) => ({ ...prev, numMaquina: nextValue }));
+                      if (formErrors.numMaquina) setFormErrors((prev) => ({ ...prev, numMaquina: undefined }));
+                    }}
                     options={maquinaOptions}
                     ariaLabel="Máquina"
                     searchPlaceholder="Pesquisar máquina"
+                    className={formErrors.numMaquina ? 'is-error' : undefined}
                   />
+                  {formErrors.numMaquina ? <small className="module-field-error">{formErrors.numMaquina}</small> : null}
                 </label>
 
                 <label>
@@ -869,28 +1059,38 @@ export function PreparacaoMaquinaPage() {
                 </label>
               </div>
 
-              <label>
-                <span>Data início</span>
-                <CustomDatePicker
-                  value={form.dataInicio}
-                  onChange={(nextDate) => setForm((prev) => ({ ...prev, dataInicio: nextDate }))}
-                />
-              </label>
-              <label>
-                <span>Hora início</span>
-                <CustomTimePicker value={form.horaInicio} onChange={(nextValue) => setForm((prev) => ({ ...prev, horaInicio: nextValue }))} />
-              </label>
-              <label>
-                <span>Data fim</span>
-                <CustomDatePicker
-                  value={form.dataFim}
-                  onChange={(nextDate) => setForm((prev) => ({ ...prev, dataFim: nextDate }))}
-                />
-              </label>
-              <label>
-                <span>Hora fim</span>
-                <CustomTimePicker value={form.horaFim} onChange={(nextValue) => setForm((prev) => ({ ...prev, horaFim: nextValue }))} />
-              </label>
+              {!preparacaoCronometro ? (
+                <>
+                  <label>
+                    <span>Data início</span>
+                    <CustomDatePicker
+                      value={form.dataInicio}
+                      onChange={(nextDate) => setForm((prev) => ({ ...prev, dataInicio: nextDate }))}
+                    />
+                  </label>
+                  <label>
+                    <span>Hora início</span>
+                    <CustomTimePicker value={form.horaInicio} onChange={(nextValue) => setForm((prev) => ({ ...prev, horaInicio: nextValue }))} />
+                  </label>
+                  <label>
+                    <span>Data fim</span>
+                    <CustomDatePicker
+                      value={form.dataFim}
+                      onChange={(nextDate) => setForm((prev) => ({ ...prev, dataFim: nextDate }))}
+                    />
+                  </label>
+                  <label>
+                    <span>Hora fim</span>
+                    <CustomTimePicker value={form.horaFim} onChange={(nextValue) => setForm((prev) => ({ ...prev, horaFim: nextValue }))} />
+                  </label>
+                </>
+              ) : (
+                <div className="form-grid-3__full">
+                  <p className="module-empty">
+                    Modo cronômetro: a data e hora de início serão registradas automaticamente no momento da confirmação. Para finalizar, clique na preparação pendente na listagem.
+                  </p>
+                </div>
+              )}
             </div>
 
             <div className="form-actions">
@@ -898,7 +1098,198 @@ export function PreparacaoMaquinaPage() {
                 Cancelar
               </button>
               <button className="primary-button" type="button" onClick={() => void handleSalvar()} disabled={saving}>
-                {saving ? 'Salvando...' : 'Incluir preparação'}
+                {saving ? 'Salvando...' : preparacaoCronometro ? 'Iniciar preparação' : 'Incluir preparação'}
+              </button>
+            </div>
+          </article>
+        </section>
+      )}
+
+      {finalizarOpen && finalizarRow && finalizarAtual && (
+        <section className="modal-backdrop" role="dialog" aria-modal="true">
+          <article className="modal-card preparacao-maquina-modal">
+            <header className="modal-card__header">
+              <h2>Finalizar Preparação Cronômetro</h2>
+              <ModalHeaderActions
+                onClose={() => {
+                  if (finalizando || cancelando) return;
+                  setConfirmarCancelamento(false);
+                  setFinalizarOpen(false);
+                  setFinalizarRow(null);
+                }}
+                expandable={false}
+              />
+            </header>
+
+            <div className="form-grid-3">
+              <div className="apontamento-producao-modal__read-only">
+                <span>OF</span>
+                <strong>{finalizarAtual.ordem}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Operação</span>
+                <strong>{finalizarAtual.operacao}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Máquina</span>
+                <strong>{finalizarAtual.maquina}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Data início</span>
+                <strong>{finalizarAtual.inicioData || '-'}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Hora início</span>
+                <strong>{finalizarAtual.inicioHora || '-'}</strong>
+              </div>
+              <label className="form-grid-3__full">
+                <span>Funcionário</span>
+                <SearchableSelect
+                  value={finalizarNumRegistro}
+                  onChange={setFinalizarNumRegistro}
+                  options={funcionarioOptions}
+                  ariaLabel="Funcionário"
+                  searchPlaceholder="Pesquisar funcionário"
+                />
+              </label>
+            </div>
+
+            <div className="form-actions">
+              <button
+                className="secondary-button modal-card__close"
+                type="button"
+                disabled={finalizando || cancelando}
+                onClick={() => {
+                  setConfirmarCancelamento(false);
+                  setFinalizarOpen(false);
+                  setFinalizarRow(null);
+                }}
+              >
+                Voltar
+              </button>
+              {podeCancelarPreparacao(finalizarRow) && !confirmarCancelamento && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  style={{ color: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                  disabled={finalizando || cancelando}
+                  onClick={() => setConfirmarCancelamento(true)}
+                >
+                  Cancelar preparação
+                </button>
+              )}
+              {podeCancelarPreparacao(finalizarRow) && confirmarCancelamento && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  style={{ backgroundColor: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                  disabled={finalizando || cancelando}
+                  onClick={() => void handleCancelarPreparacao(finalizarRow, 'finalizar')}
+                >
+                  {cancelando ? 'Cancelando...' : 'Confirmar cancelamento'}
+                </button>
+              )}
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => void handleFinalizarCronometro()}
+                disabled={finalizando || cancelando}
+              >
+                {finalizando ? 'Finalizando...' : 'Finalizar'}
+              </button>
+            </div>
+          </article>
+        </section>
+      )}
+
+      {detalheOpen && detalheRow && detalheAtual && (
+        <section className="modal-backdrop" role="dialog" aria-modal="true">
+          <article className="modal-card preparacao-maquina-modal">
+            <header className="modal-card__header">
+              <h2>Consulta de Preparação de Máquina</h2>
+              <ModalHeaderActions
+                onClose={() => {
+                  setConfirmarCancelamento(false);
+                  setDetalheOpen(false);
+                  setDetalheRow(null);
+                }}
+                expandable={false}
+              />
+            </header>
+
+            <div className="form-grid-3">
+              <div className="apontamento-producao-modal__read-only">
+                <span>OF</span>
+                <strong>{detalheAtual.ordem}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Operação</span>
+                <strong>{detalheAtual.operacao}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Máquina</span>
+                <strong>{detalheAtual.maquina}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Data início</span>
+                <strong>{detalheAtual.inicioData || '-'}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Hora início</span>
+                <strong>{detalheAtual.inicioHora || '-'}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Data fim</span>
+                <strong>{detalheAtual.fimData || '-'}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Hora fim</span>
+                <strong>{detalheAtual.fimHora || '-'}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Usuário</span>
+                <strong>{detalheAtual.usuario || '-'}</strong>
+              </div>
+              <div className="apontamento-producao-modal__read-only">
+                <span>Situação</span>
+                <strong>{getSituacaoApontLabel(detalheAtual.situacaoCodigo)}</strong>
+              </div>
+            </div>
+
+            <div className="form-actions">
+              {podeCancelarPreparacao(detalheRow) && !confirmarCancelamento && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  style={{ color: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                  disabled={cancelando}
+                  onClick={() => setConfirmarCancelamento(true)}
+                >
+                  Cancelar preparação
+                </button>
+              )}
+              {podeCancelarPreparacao(detalheRow) && confirmarCancelamento && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  style={{ backgroundColor: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                  disabled={cancelando}
+                  onClick={() => void handleCancelarPreparacao(detalheRow, 'detalhe')}
+                >
+                  {cancelando ? 'Cancelando...' : 'Confirmar cancelamento'}
+                </button>
+              )}
+              <button
+                className="secondary-button modal-card__close"
+                type="button"
+                disabled={cancelando}
+                onClick={() => {
+                  setConfirmarCancelamento(false);
+                  setDetalheOpen(false);
+                  setDetalheRow(null);
+                }}
+              >
+                Fechar
               </button>
             </div>
           </article>
