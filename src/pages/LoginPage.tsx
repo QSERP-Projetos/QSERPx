@@ -99,14 +99,6 @@ export function LoginPage() {
         return;
       }
 
-      // Garante que os scripts de migração foram aplicados antes de o login consultar tabelas EF Core;
-      // se a API já aplicou nesta instância, retorna imediatamente com executouAgora = false (visível no F12).
-      try {
-        await executarMigrationCall(baseUrl);
-      } catch {
-        // não bloqueia o fluxo de login
-      }
-
       const usuarioUpper = emailTrimmed.toUpperCase();
       const loginResp = await authLoginCall(baseUrl, usuarioUpper, password);
       const loginData = (loginResp.data as any) || {};
@@ -123,6 +115,15 @@ export function LoginPage() {
 
       GlobalConfig.setUsuario(usuarioUpper);
       GlobalConfig.setAuthTokens(String(tokenTipo1), String(refreshToken || ''), expiresIn || undefined);
+
+      // Endpoint exige JWT (.RequireAuthorization); executa logo após obter o token,
+      // antes das telas do sistema consultarem as entidades EF Core.
+      // Se a API já executou nesta instância, retorna imediatamente com executouAgora = false (visível no F12).
+      try {
+        await executarMigrationCall(baseUrl, undefined, false, String(tokenTipo1));
+      } catch {
+        // não bloqueia o fluxo de login
+      }
 
       const codigoUsuarioDetalhe = String(
         loginData?.codigo_Usuario ??

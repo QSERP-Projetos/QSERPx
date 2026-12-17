@@ -1510,16 +1510,18 @@ export const executarMigrationCall = async (
   baseUrl: string,
   tipoBD?: string,
   forcar = false,
+  token?: string,
 ): Promise<ApiCallResponse<ExecutarMigrationResponse>> => {
   const params = new URLSearchParams();
   if (tipoBD) params.set('tipoBD', tipoBD);
-  if (forcar) params.set('forcar', 'true');
+  params.set('forcar', String(forcar));
   const qs = params.toString();
   const url = `${normalizeBaseUrl(baseUrl)}/api/v1/ExecutarMigration${qs ? `?${qs}` : ''}`;
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
   return apiManager.makeApiCall(
     url,
     ApiCallType.POST,
-    {},
+    headers,
   );
 };
 
