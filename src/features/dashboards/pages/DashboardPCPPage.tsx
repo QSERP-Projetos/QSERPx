@@ -9,6 +9,7 @@ import {
   IoHelpCircleOutline,
   IoRefreshOutline,
   IoStatsChartOutline,
+  IoWarningOutline,
 } from 'react-icons/io5';
 import * as XLSX from 'xlsx';
 import { ROUTES } from '../../../constants/routes';
@@ -622,6 +623,18 @@ export function DashboardPCPPage() {
                   {renderGauge(payload.dashboardFrontend.cards.performance, 'Performance', 100, '#10B981')}
                   {renderGauge(payload.dashboardFrontend.cards.qualidade, 'Qualidade', 100, '#F59E0B')}
                 </div>
+
+                {(Number(payload.dashboardFrontend.cards.performance ?? 0) > 100 ||
+                  (payload.dashboardFrontend.evolucaoMensal ?? []).some((m: any) => Number(m.performance ?? 0) > 100)) && (
+                  <div className="nfa-banner nfa-banner--warning" role="status" style={{ marginTop: 12 }}>
+                    <IoWarningOutline size={18} style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+                    <span>
+                      Performance acima de 100% indica apontamentos com ritmo superior ao tempo-padrão cadastrado ou
+                      operações com <strong>Produção/Hora</strong> / <strong>Tempo por Peça</strong> inconsistentes. Caso
+                      o indicador esteja muito elevado, revise os tempos no <strong>Processo de Fabricação</strong>.
+                    </span>
+                  </div>
+                )}
               </article>
             </section>
 
@@ -656,8 +669,9 @@ export function DashboardPCPPage() {
                       );
                       return Math.max(acc, localMax);
                     }, 100);
-                    const yMax = Math.max(100, Math.ceil(maxMetric / 25) * 25);
-                    const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => Math.round(yMax * ratio));
+                    const escalaLimitada = maxMetric > 100;
+                    const yMax = 100;
+                    const yTicks = [0, 25, 50, 75, 100];
 
                     const getX = (index: number) =>
                       list.length <= 1
@@ -784,6 +798,13 @@ export function DashboardPCPPage() {
                             <span>{`Performance ${formatNumberBR(Number(activeItem.performance ?? 0))}%`}</span>
                             <span>{`Meta ${formatNumberBR(Number(activeItem.meta ?? 0))}%`}</span>
                           </div>
+                        ) : null}
+
+                        {escalaLimitada ? (
+                          <p className="fat-hint-text" style={{ marginTop: 6, marginBottom: 0 }}>
+                            Escala visual limitada a 100% para não achatar Disponibilidade e Meta (passe o mouse sobre os
+                            meses para ver os valores reais acima de 100%).
+                          </p>
                         ) : null}
                       </>
                     );
