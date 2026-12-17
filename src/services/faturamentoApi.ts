@@ -1033,12 +1033,16 @@ export interface SalvarXmlNotaFiscalResult {
   mensagem: string;
   caminhoArquivo?: string | null;
   schemaErro?: string | null;
+  camposSincronizados?: number;
+  itensAtualizados?: number;
+  alertas?: string[] | null;
 }
 
 export async function salvarXmlNotaFiscal(
   numNotaFiscal: string,
   serNotaFiscal: string,
   xml: string,
+  atualizarTabelas = false,
 ): Promise<SalvarXmlNotaFiscalResult> {
   const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
   const resp = await apiManager.makeApiCall<SalvarXmlNotaFiscalResult>(
@@ -1046,9 +1050,38 @@ export async function salvarXmlNotaFiscal(
     ApiCallType.PUT,
     headers,
     {},
-    { codigoEmpresa, numNotaFiscal, serNotaFiscal, xml, usuario },
+    { codigoEmpresa, numNotaFiscal, serNotaFiscal, xml, usuario, atualizarTabelas },
   );
   if (!resp.succeeded || !resp.data) throw new Error(extractError(resp, 'Erro ao salvar XML da NF-e.'));
+  return resp.data;
+}
+
+export interface SincronizarNotaDoXmlResult {
+  sucesso: boolean;
+  mensagem: string;
+  camposSincronizados: number;
+  itensAtualizados: number;
+  alertas?: string[];
+  schemaErro?: string | null;
+  caminhoArquivo?: string | null;
+}
+
+export async function sincronizarXmlNotaFiscal(
+  numNotaFiscal: string,
+  serNotaFiscal: string,
+  xml?: string,
+): Promise<SincronizarNotaDoXmlResult> {
+  const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
+  const resp = await apiManager.makeApiCall<SincronizarNotaDoXmlResult>(
+    `${baseUrl}/api/v1/faturamento/notas/sincronizar-xml`,
+    ApiCallType.POST,
+    headers,
+    {},
+    { codigoEmpresa, numNotaFiscal, serNotaFiscal, xml, usuario },
+  );
+  if (!resp.succeeded || !resp.data) {
+    throw new Error(extractError(resp, 'Erro ao atualizar nota fiscal a partir do XML.'));
+  }
   return resp.data;
 }
 

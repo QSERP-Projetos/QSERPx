@@ -14102,3 +14102,152 @@ th[aria-sort] .module-table__sort span {
   font-size: 0.84rem;
   color: var(--color-muted, #9ca3af);
 }
+
+.dashboard-financeiro-top-pies {
+  align-items: start;
+}
+
+.dashboard-financeiro-top-pies__card {
+  align-content: start;
+  grid-template-rows: auto minmax(0, auto);
+}
+
+.dashboard-financeiro-top-pies__card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+
+.dashboard-financeiro-top-pies__card-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.dashboard-financeiro-top-pies__select {
+  width: 195px;
+  min-width: 170px;
+}
+
+.dashboard-financeiro-top-pies__select .searchable-select__control {
+  min-height: 36px;
+}
+
+.dashboard-vendas-results__actions {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.dashboard-vendas-scope-filter--wide .searchable-select,
+.dashboard-vendas-scope-filter--wide .searchable-select__control {
+  width: 196px;
+}
+
+.icon-button.dashboard-help-trigger {
+  border-color: var(--status-warning);
+  color: var(--status-warning);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.icon-button.dashboard-help-trigger:hover,
+.icon-button.dashboard-help-trigger:focus-visible {
+  border-color: var(--status-warning);
+  color: var(--status-warning);
+  background: rgba(245, 158, 11, 0.22);
+}
+
+.dashboard-vendas-acumulado__xlabel-value {
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+:root[data-theme="light"] .dashboard-vendas-acumulado__xlabel-value {
+  color: #0f172a;
+}
+
+.dashboard-vendas-help-modal {
+  width: min(640px, calc(100vw - 24px));
+}
+
+.dashboard-vendas-help-modal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px 20px;
+  overflow-y: auto;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--color-text);
+}
+
+.dashboard-vendas-help-modal__intro {
+  margin: 0;
+}
+
+.dashboard-vendas-help-modal__section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dashboard-vendas-help-modal__section h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+.dashboard-vendas-help-modal__section ul {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dashboard-vendas-help-modal__section code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--color-surface-alt);
+  font-size: 0.84em;
+}
+
+.dashboard-pcp-controls {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.dashboard-vendas-controls {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.dashboard-gauges-grid {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.dashboard-gauge {
+  max-width: 158px;
+}
+
+.dashboard-pcp-evolution-summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  margin-top: 8px;
+  font-size: 0.84rem;
+  color: var(--color-muted);
+}
+
+.dashboard-pcp-evolution-summary strong {
+  color: var(--color-heading);
+  text-transform: capitalize;
+}
+
+
+

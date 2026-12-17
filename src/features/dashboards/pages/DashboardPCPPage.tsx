@@ -6,6 +6,7 @@ import {
   IoChevronUpOutline,
   IoDownloadOutline,
   IoFilterOutline,
+  IoHelpCircleOutline,
   IoRefreshOutline,
   IoStatsChartOutline,
 } from 'react-icons/io5';
@@ -15,6 +16,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { GlobalConfig } from '../../../services/globalConfig';
 import { CustomDatePicker } from '../../../components/CustomDatePicker';
 import { AdvancedFiltersPanel } from '../../../components/AdvancedFiltersPanel';
+import { ModalHeaderActions } from '../../../components/ModalHeaderActions';
 import { DashboardKpiCards } from '../components/DashboardKpiCards';
 import { DashboardSummaryTable } from '../components/DashboardSummaryTable';
 import { getDashboardPCP, type DashboardPCPResponse } from '../services/dashboardApi';
@@ -44,6 +46,8 @@ export function DashboardPCPPage() {
   const [errors, setErrors] = useState<DashboardDateErrors>({});
 
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [activeEvolutionMonth, setActiveEvolutionMonth] = useState<string | null>(null);
   const [mainChartCollapsed, setMainChartCollapsed] = useState(false);
   const [centerChartCollapsed, setCenterChartCollapsed] = useState(false);
   const [pecasChartCollapsed, setPecasChartCollapsed] = useState(false);
@@ -120,6 +124,17 @@ export function DashboardPCPPage() {
     setDraftDataAte(appliedDataAte);
     setErrors({});
   }, [advancedOpen, appliedDataAte, appliedDataDe]);
+
+  useEffect(() => {
+    if (!helpModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setHelpModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [helpModalOpen]);
 
   const validateFilters = useCallback(() => {
     const nextErrors: DashboardDateErrors = {};
@@ -338,32 +353,138 @@ export function DashboardPCPPage() {
 
   const renderGauge = (value: number, label: string, max: number = 100, color: string = '#3B82F6') => {
     const percentage = Math.min(Math.max(value, 0), max) / max;
-    const circumference = 2 * Math.PI * 42;
+    const radius = 64;
+    const circumference = 2 * Math.PI * radius;
     const offset = circumference * (1 - percentage);
+    const valueText = `${formatNumberBR(value)}%`;
+    const valueFontSize = valueText.length > 6 ? 19 : 21;
 
     return (
       <div className="dashboard-gauge-container">
-        <svg viewBox="0 0 120 120" className="dashboard-gauge">
-          <circle cx="60" cy="60" r="42" fill="none" stroke="var(--color-border)" strokeWidth="12" opacity="0.2" />
+        <svg viewBox="0 0 160 160" className="dashboard-gauge" role="img" aria-label={`${label}: ${valueText}`}>
+          <circle cx="80" cy="80" r={radius} fill="none" stroke="var(--color-border)" strokeWidth="11" opacity="0.22" />
           <circle
-            cx="60"
-            cy="60"
-            r="42"
+            cx="80"
+            cy="80"
+            r={radius}
             fill="none"
             stroke={color}
-            strokeWidth="12"
+            strokeWidth="11"
             strokeDasharray={circumference}
             strokeDashoffset={offset}
             strokeLinecap="round"
-            transform="rotate(-90 60 60)"
+            transform="rotate(-90 80 80)"
           />
-          <text x="60" y="55" textAnchor="middle" fontSize="24" fontWeight="bold" fill="var(--color-text)">
-            {formatNumberBR(value)}%
+          <text
+            x="80"
+            y="75"
+            textAnchor="middle"
+            dominantBaseline="middle"
+            fontSize={valueFontSize}
+            fontWeight="700"
+            fill="var(--color-text)"
+          >
+            {valueText}
           </text>
-          <text x="60" y="75" textAnchor="middle" fontSize="12" fill="var(--color-muted)">
+          <text
+            x="80"
+            y="99"
+            textAnchor="middle"
+            dominantBaseline="middle"
+            fontSize="11"
+            fontWeight="500"
+            fill="var(--color-muted)"
+          >
             {label}
           </text>
         </svg>
+      </div>
+    );
+  };
+
+  const renderTopHoursDonut = (
+    items: Array<{ key: string; label: string; horasApontadas: number }>,
+    colors: string[],
+    ariaLabel: string,
+  ) => {
+    let offset = 0;
+    const circleRadius = 38;
+    const strokeWidth = 36;
+    const circleLength = 2 * Math.PI * circleRadius;
+    const totalHoras = items.reduce((acc, item) => acc + Math.max(0, item.horasApontadas), 0);
+
+    if (totalHoras <= 0) {
+      return null;
+    }
+
+    return (
+      <div className="dashboard-vendas-pie-stack">
+        <div className="dashboard-native-pie-wrap dashboard-vendas-region-pie-wrap">
+          <svg viewBox="0 0 120 120" className="dashboard-native-pie" aria-label={ariaLabel}>
+            {items.map((item, index) => {
+              const value = Math.max(0, item.horasApontadas);
+              const slice = (value / totalHoras) * circleLength;
+              const dashArray = `${slice} ${circleLength - slice}`;
+              const dashOffset = -offset;
+              const pctNumber = (value / totalHoras) * 100;
+              const pct = pctNumber.toFixed(0);
+
+              const sliceAngle = (slice / circleLength) * 360;
+              const middleAngle = (offset / circleLength) * 360 + sliceAngle / 2 - 90;
+              const textRad = (middleAngle * Math.PI) / 180;
+              const textX = 60 + circleRadius * Math.cos(textRad);
+              const textY = 60 + circleRadius * Math.sin(textRad);
+
+              offset += slice;
+
+              return (
+                <g key={item.key}>
+                  <circle
+                    cx="60"
+                    cy="60"
+                    r={circleRadius}
+                    fill="none"
+                    stroke={colors[index % colors.length]}
+                    strokeWidth={strokeWidth}
+                    strokeDasharray={dashArray}
+                    strokeDashoffset={dashOffset}
+                    transform="rotate(-90 60 60)"
+                  >
+                    <title>{`${item.label}: ${formatNumberBR(value)}h (${pct}%)`}</title>
+                  </circle>
+                  {sliceAngle >= 18 && pct !== '0' && (
+                    <text
+                      x={textX}
+                      y={textY}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fontSize="8.5"
+                      fontWeight="700"
+                      fill="#ffffff"
+                      style={{ pointerEvents: 'none', textShadow: '0 1px 2px rgba(0, 0, 0, 0.45)' }}
+                    >
+                      {pct}%
+                    </text>
+                  )}
+                </g>
+              );
+            })}
+          </svg>
+        </div>
+
+        <div className="dashboard-native-legend dashboard-vendas-region-legend">
+          {items.map((item, index) => {
+            const value = Math.max(0, item.horasApontadas);
+            const pct = ((value / totalHoras) * 100).toFixed(0);
+            return (
+              <div key={`legend-${item.key}`} className="dashboard-native-legend-item dashboard-vendas-region-legend__item">
+                <span style={{ backgroundColor: colors[index % colors.length] }} />
+                <strong>{item.label}</strong>
+                <small>{`${formatNumberBR(value)}h (${pct}%)`}</small>
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   };
@@ -414,6 +535,16 @@ export function DashboardPCPPage() {
           title="Exportar para Excel"
         >
           <IoDownloadOutline size={18} />
+        </button>
+
+        <button
+          className="icon-button dashboard-help-trigger"
+          type="button"
+          onClick={() => setHelpModalOpen(true)}
+          aria-label="Entender os indicadores e a origem dos dados"
+          title="Entenda os indicadores e a origem dos dados"
+        >
+          <IoHelpCircleOutline size={18} />
         </button>
       </section>
 
@@ -499,75 +630,177 @@ export function DashboardPCPPage() {
               <article className="card dashboard-chart-card">
                 <header className="dashboard-section-header">
                   <div>
-                    <h2>Evolução Mensal - Disponibilidade vs Meta</h2>
-                    <p>Acompanhamento da disponibilidade ao longo dos meses</p>
+                    <h2>Evolução Mensal - OEE, Disponibilidade e Performance vs Meta</h2>
+                    <p>Acompanhamento mensal dos indicadores de eficiência em relação à meta</p>
                   </div>
                 </header>
 
                 <div className="dashboard-monthly-chart">
-                  <svg viewBox="0 0 900 300" className="dashboard-evolution-chart">
-                    <defs>
-                      <linearGradient id="grad-disp" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.3" />
-                        <stop offset="100%" stopColor="#3B82F6" stopOpacity="0" />
-                      </linearGradient>
-                      <linearGradient id="grad-meta" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.3" />
-                        <stop offset="100%" stopColor="#F59E0B" stopOpacity="0" />
-                      </linearGradient>
-                    </defs>
+                  {(() => {
+                    const list = payload.dashboardFrontend.evolucaoMensal;
+                    const width = 900;
+                    const height = 300;
+                    const padLeft = 52;
+                    const padRight = 28;
+                    const padTop = 18;
+                    const padBottom = 42;
+                    const plotWidth = width - padLeft - padRight;
+                    const plotHeight = height - padTop - padBottom;
 
-                    {/* Linhas de conexão */}
-                    <polyline
-                      points={payload.dashboardFrontend.evolucaoMensal
-                        .map((item: any, index: number) => {
-                          const x = 30 + (index * 850) / Math.max(1, payload.dashboardFrontend.evolucaoMensal.length - 1 || 1);
-                          const dispY = 250 - (item.disponibilidade * 250) / 100;
-                          return `${x},${dispY}`;
-                        })
-                        .join(' ')}
-                      fill="none"
-                      stroke="#3B82F6"
-                      strokeWidth="2"
-                    />
-                    <polyline
-                      points={payload.dashboardFrontend.evolucaoMensal
-                        .map((item: any, index: number) => {
-                          const x = 30 + (index * 850) / Math.max(1, payload.dashboardFrontend.evolucaoMensal.length - 1 || 1);
-                          const metaY = 250 - (item.meta * 250) / 100;
-                          return `${x},${metaY}`;
-                        })
-                        .join(' ')}
-                      fill="none"
-                      stroke="#F59E0B"
-                      strokeWidth="2"
-                      strokeDasharray="5,5"
-                    />
-
-                    {payload.dashboardFrontend.evolucaoMensal.map((item: any, index: number) => {
-                      const x = 30 + (index * 850) / Math.max(1, payload.dashboardFrontend.evolucaoMensal.length - 1 || 1);
-                      const dispY = 250 - (item.disponibilidade * 250) / 100;
-                      const metaY = 250 - (item.meta * 250) / 100;
-
-                      return (
-                        <g key={`evo-${item.mes}`}>
-                          <text x={x} y="280" fontSize="10" textAnchor="middle" fill="var(--color-muted)">
-                            {item.mes}
-                          </text>
-                          <circle cx={x} cy={dispY} r="4" fill="#3B82F6" />
-                          <circle cx={x} cy={metaY} r="4" fill="#F59E0B" />
-                        </g>
+                    const maxMetric = list.reduce((acc: number, item: any) => {
+                      const localMax = Math.max(
+                        Number(item.disponibilidade ?? 0),
+                        Number(item.performance ?? 0),
+                        Number(item.oee ?? 0),
+                        Number(item.meta ?? 0),
                       );
-                    })}
+                      return Math.max(acc, localMax);
+                    }, 100);
+                    const yMax = Math.max(100, Math.ceil(maxMetric / 25) * 25);
+                    const yTicks = [0, 0.25, 0.5, 0.75, 1].map((ratio) => Math.round(yMax * ratio));
 
-                    {/* Linhas de base */}
-                    <line x1="20" y1="250" x2="880" y2="250" stroke="var(--color-border-soft)" strokeWidth="1" />
-                  </svg>
+                    const getX = (index: number) =>
+                      list.length <= 1
+                        ? padLeft + plotWidth / 2
+                        : padLeft + (index * plotWidth) / (list.length - 1);
+                    const getY = (val: number) => {
+                      const clamped = Math.min(yMax, Math.max(0, Number(val || 0)));
+                      return padTop + plotHeight - (clamped / yMax) * plotHeight;
+                    };
+                    const buildPoints = (pick: (item: any) => number) =>
+                      list.map((item: any, index: number) => `${getX(index)},${getY(pick(item))}`).join(' ');
+
+                    const hitWidth = list.length > 1 ? plotWidth / list.length : plotWidth;
+                    const activeItem =
+                      list.find((item: any) => item.mes === activeEvolutionMonth) ??
+                      list[list.length - 1] ??
+                      null;
+
+                    return (
+                      <>
+                        <svg viewBox={`0 0 ${width} ${height}`} className="dashboard-evolution-chart" role="img" aria-label="Evolução mensal de OEE, Disponibilidade e Performance versus Meta">
+                          {yTicks.map((tick) => {
+                            const y = getY(tick);
+                            return (
+                              <g key={`y-tick-${tick}`}>
+                                <line
+                                  x1={padLeft}
+                                  y1={y}
+                                  x2={width - padRight}
+                                  y2={y}
+                                  stroke={tick === 0 ? 'var(--color-border)' : 'var(--color-border-soft)'}
+                                  strokeWidth="1"
+                                  strokeDasharray={tick === 0 ? undefined : '4 4'}
+                                />
+                                <text
+                                  x={padLeft - 10}
+                                  y={y}
+                                  textAnchor="end"
+                                  dominantBaseline="central"
+                                  fontSize="11"
+                                  fill="var(--color-muted)"
+                                >
+                                  {tick}%
+                                </text>
+                              </g>
+                            );
+                          })}
+
+                          <line
+                            x1={padLeft}
+                            y1={padTop}
+                            x2={padLeft}
+                            y2={padTop + plotHeight}
+                            stroke="var(--color-border-soft)"
+                            strokeWidth="1"
+                          />
+
+                          {activeItem ? (
+                            <line
+                              x1={getX(list.indexOf(activeItem))}
+                              y1={padTop}
+                              x2={getX(list.indexOf(activeItem))}
+                              y2={padTop + plotHeight}
+                              stroke="var(--color-border)"
+                              strokeWidth="1"
+                              strokeDasharray="3 3"
+                            />
+                          ) : null}
+
+                          <polyline points={buildPoints((item) => item.meta)} fill="none" stroke="#F59E0B" strokeWidth="2" strokeDasharray="6 4" />
+                          <polyline points={buildPoints((item) => item.disponibilidade)} fill="none" stroke="#3B82F6" strokeWidth="2.2" />
+                          <polyline points={buildPoints((item) => item.performance)} fill="none" stroke="#10B981" strokeWidth="2.2" />
+                          <polyline points={buildPoints((item) => item.oee)} fill="none" stroke="#8B5CF6" strokeWidth="2.8" />
+
+                          {list.map((item: any, index: number) => {
+                            const x = getX(index);
+                            const disp = Number(item.disponibilidade ?? 0);
+                            const perf = Number(item.performance ?? 0);
+                            const oeeVal = Number(item.oee ?? 0);
+                            const metaVal = Number(item.meta ?? 0);
+                            const isActive = activeItem?.mes === item.mes;
+                            const tip = `${item.mes} | OEE: ${formatNumberBR(oeeVal)}% | Disp: ${formatNumberBR(disp)}% | Perf: ${formatNumberBR(perf)}% | Meta: ${formatNumberBR(metaVal)}%`;
+
+                            return (
+                              <g
+                                key={`evo-${item.mes}`}
+                                onMouseEnter={() => setActiveEvolutionMonth(item.mes)}
+                                onFocus={() => setActiveEvolutionMonth(item.mes)}
+                                style={{ cursor: 'pointer' }}
+                              >
+                                <rect
+                                  x={x - hitWidth / 2}
+                                  y={padTop}
+                                  width={hitWidth}
+                                  height={plotHeight + 28}
+                                  fill="transparent"
+                                >
+                                  <title>{tip}</title>
+                                </rect>
+                                <text
+                                  x={x}
+                                  y={padTop + plotHeight + 22}
+                                  fontSize="11"
+                                  fontWeight={isActive ? '700' : '500'}
+                                  textAnchor="middle"
+                                  fill={isActive ? 'var(--color-text)' : 'var(--color-muted)'}
+                                >
+                                  {item.mes}
+                                </text>
+                                <circle cx={x} cy={getY(metaVal)} r={isActive ? 4.5 : 3.2} fill="#F59E0B"><title>{tip}</title></circle>
+                                <circle cx={x} cy={getY(disp)} r={isActive ? 5 : 3.8} fill="#3B82F6"><title>{tip}</title></circle>
+                                <circle cx={x} cy={getY(perf)} r={isActive ? 5 : 3.8} fill="#10B981"><title>{tip}</title></circle>
+                                <circle cx={x} cy={getY(oeeVal)} r={isActive ? 5.8 : 4.3} fill="#8B5CF6"><title>{tip}</title></circle>
+                              </g>
+                            );
+                          })}
+                        </svg>
+
+                        {activeItem ? (
+                          <div className="dashboard-pcp-evolution-summary" role="status" aria-live="polite">
+                            <strong>{activeItem.mes}:</strong>
+                            <span>{`OEE ${formatNumberBR(Number(activeItem.oee ?? 0))}%`}</span>
+                            <span>{`Disponibilidade ${formatNumberBR(Number(activeItem.disponibilidade ?? 0))}%`}</span>
+                            <span>{`Performance ${formatNumberBR(Number(activeItem.performance ?? 0))}%`}</span>
+                            <span>{`Meta ${formatNumberBR(Number(activeItem.meta ?? 0))}%`}</span>
+                          </div>
+                        ) : null}
+                      </>
+                    );
+                  })()}
 
                   <div className="dashboard-evolution-legend">
                     <div className="dashboard-evolution-legend-item">
+                      <span style={{ backgroundColor: '#8B5CF6' }} />
+                      <strong>OEE</strong>
+                    </div>
+                    <div className="dashboard-evolution-legend-item">
                       <span style={{ backgroundColor: 'var(--status-info)' }} />
                       <strong>Disponibilidade</strong>
+                    </div>
+                    <div className="dashboard-evolution-legend-item">
+                      <span style={{ backgroundColor: '#10B981' }} />
+                      <strong>Performance</strong>
                     </div>
                     <div className="dashboard-evolution-legend-item">
                       <span style={{ backgroundColor: 'var(--status-warning)' }} />
@@ -726,73 +959,15 @@ export function DashboardPCPPage() {
                   producaoMaquinaTop.length === 0 ? (
                     <p className="module-empty">Sem dados de produção por máquina.</p>
                   ) : (
-                    <div className="dashboard-vendas-pie-stack">
-                      <div className="dashboard-native-pie-wrap dashboard-vendas-region-pie-wrap">
-                        <svg viewBox="0 0 120 120" className="dashboard-native-pie" aria-label="Gráfico de pizza de produção por máquina">
-                          {(() => {
-                            let offset = 0;
-                            const colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
-                            const circleRadius = 42;
-                            const circleLength = 2 * Math.PI * circleRadius;
-                            const totalHoras = producaoMaquinaTop.reduce((acc: number, item: any) => acc + (item.horasApontadas ?? 0), 0);
-
-                            return producaoMaquinaTop.map((item: any, index: number) => {
-                              const value = Math.max(0, item.horasApontadas ?? 0);
-                              const slice = (value / totalHoras) * circleLength;
-                              const dashArray = `${slice} ${circleLength - slice}`;
-                              const dashOffset = -offset;
-                              const pct = ((value / totalHoras) * 100).toFixed(0);
-
-                              // Calcular ângulo para posicionar o texto
-                              const sliceAngle = (slice / circleLength) * 360;
-                              const middleAngle = (offset / circleLength) * 360 + sliceAngle / 2 - 90;
-                              const textRad = (middleAngle * Math.PI) / 180;
-                              const textRadius = 22;
-                              const textX = 60 + textRadius * Math.cos(textRad);
-                              const textY = 60 + textRadius * Math.sin(textRad);
-
-                              offset += slice;
-
-                              return (
-                                <g key={`pizza-${item.num_Maquina}`}>
-                                  <circle
-                                    cx="60"
-                                    cy="60"
-                                    r={circleRadius}
-                                    fill="none"
-                                    stroke={colors[index % colors.length]}
-                                    strokeWidth={28}
-                                    strokeDasharray={dashArray}
-                                    strokeDashoffset={dashOffset}
-                                    transform="rotate(-90 60 60)"
-                                  >
-                                    <title>{`${item.descricao_Maquina || item.num_Maquina}: ${formatNumberBR(item.horasApontadas)}`}</title>
-                                  </circle>
-                                  {pct !== '0' && (
-                                    <text x={textX} y={textY} textAnchor="middle" dominantBaseline="middle" fontSize="8" fontWeight="bold" fill="var(--color-text)" style={{ pointerEvents: 'none' }}>
-                                      {pct}%
-                                    </text>
-                                  )}
-                                </g>
-                              );
-                            });
-                          })()}
-                        </svg>
-                      </div>
-
-                      <div className="dashboard-native-legend dashboard-vendas-region-legend">
-                        {producaoMaquinaTop.map((item: any, index: number) => {
-                          const colors = ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'];
-                          return (
-                            <div key={`legend-${item.num_Maquina}`} className="dashboard-native-legend-item dashboard-vendas-region-legend__item">
-                              <span style={{ backgroundColor: colors[index % colors.length] }} />
-                              <strong>{item.descricao_Maquina || item.num_Maquina}</strong>
-                              <small>{formatNumberBR(item.horasApontadas)}h</small>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    renderTopHoursDonut(
+                      producaoMaquinaTop.map((item: any, idx: number) => ({
+                        key: `maq-${item.num_Maquina ?? idx}-${idx}`,
+                        label: item.descricao_Maquina || item.num_Maquina || 'Sem máquina',
+                        horasApontadas: Number(item.horasApontadas ?? 0),
+                      })),
+                      ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'],
+                      'Gráfico de pizza de produção por máquina',
+                    ) ?? <p className="module-empty">Sem dados de produção por máquina.</p>
                   )
                 )}
               </article>
@@ -818,73 +993,15 @@ export function DashboardPCPPage() {
                   centrosTrabalhoTop.length === 0 ? (
                     <p className="module-empty">Sem dados de produção por centro.</p>
                   ) : (
-                    <div className="dashboard-vendas-pie-stack">
-                      <div className="dashboard-native-pie-wrap dashboard-vendas-region-pie-wrap">
-                        <svg viewBox="0 0 120 120" className="dashboard-native-pie" aria-label="Gráfico de pizza de produção por centro">
-                          {(() => {
-                            let offset = 0;
-                            const colors = ['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6'];
-                            const circleRadius = 42;
-                            const circleLength = 2 * Math.PI * circleRadius;
-                            const totalHoras = centrosTrabalhoTop.reduce((acc: number, item: any) => acc + (item.horasApontadas ?? 0), 0);
-
-                            return centrosTrabalhoTop.map((item: any, index: number) => {
-                              const value = Math.max(0, item.horasApontadas ?? 0);
-                              const slice = (value / totalHoras) * circleLength;
-                              const dashArray = `${slice} ${circleLength - slice}`;
-                              const dashOffset = -offset;
-                              const pct = ((value / totalHoras) * 100).toFixed(0);
-
-                              // Calcular ângulo para posicionar o texto
-                              const sliceAngle = (slice / circleLength) * 360;
-                              const middleAngle = (offset / circleLength) * 360 + sliceAngle / 2 - 90;
-                              const textRad = (middleAngle * Math.PI) / 180;
-                              const textRadius = 22;
-                              const textX = 60 + textRadius * Math.cos(textRad);
-                              const textY = 60 + textRadius * Math.sin(textRad);
-
-                              offset += slice;
-
-                              return (
-                                <g key={`pizza-${item.codigo_CTrab}`}>
-                                  <circle
-                                    cx="60"
-                                    cy="60"
-                                    r={circleRadius}
-                                    fill="none"
-                                    stroke={colors[index % colors.length]}
-                                    strokeWidth={28}
-                                    strokeDasharray={dashArray}
-                                    strokeDashoffset={dashOffset}
-                                    transform="rotate(-90 60 60)"
-                                  >
-                                    <title>{`${item.descricao_CTrab || item.codigo_CTrab}: ${formatNumberBR(item.horasApontadas)}`}</title>
-                                  </circle>
-                                  {pct !== '0' && (
-                                    <text x={textX} y={textY} textAnchor="middle" dominantBaseline="middle" fontSize="8" fontWeight="bold" fill="var(--color-text)" style={{ pointerEvents: 'none' }}>
-                                      {pct}%
-                                    </text>
-                                  )}
-                                </g>
-                              );
-                            });
-                          })()}
-                        </svg>
-                      </div>
-
-                      <div className="dashboard-native-legend dashboard-vendas-region-legend">
-                        {centrosTrabalhoTop.map((item: any, index: number) => {
-                          const colors = ['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6'];
-                          return (
-                            <div key={`legend-${item.codigo_CTrab}`} className="dashboard-native-legend-item dashboard-vendas-region-legend__item">
-                              <span style={{ backgroundColor: colors[index % colors.length] }} />
-                              <strong>{item.descricao_CTrab || item.codigo_CTrab}</strong>
-                              <small>{formatNumberBR(item.horasApontadas)}h</small>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
+                    renderTopHoursDonut(
+                      centrosTrabalhoTop.map((item: any, idx: number) => ({
+                        key: `ctr-${item.codigo_CTrab ?? idx}-${idx}`,
+                        label: item.descricao_CTrab || item.codigo_CTrab || 'Sem centro',
+                        horasApontadas: Number(item.horasApontadas ?? 0),
+                      })),
+                      ['#10B981', '#3B82F6', '#F59E0B', '#EF4444', '#8B5CF6'],
+                      'Gráfico de pizza de produção por centro',
+                    ) ?? <p className="module-empty">Sem dados de produção por centro.</p>
                   )
                 )}
               </article>
@@ -992,6 +1109,127 @@ export function DashboardPCPPage() {
           </>
         )}
       </section>
+
+      {helpModalOpen ? (
+        <section
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dashboard-pcp-help-title"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setHelpModalOpen(false);
+            }
+          }}
+        >
+          <article className="modal-card dashboard-vendas-help-modal">
+            <header className="modal-card__header">
+              <h2 id="dashboard-pcp-help-title">Origem dos dados e cálculo dos indicadores</h2>
+              <ModalHeaderActions onClose={() => setHelpModalOpen(false)} />
+            </header>
+
+            <div className="dashboard-vendas-help-modal__body">
+              <p className="dashboard-vendas-help-modal__intro">
+                Todos os números deste painel consideram o intervalo de datas selecionado, cruzando os lançamentos
+                de produção e de paradas das máquinas no período.
+              </p>
+
+              <section className="dashboard-vendas-help-modal__section">
+                <h3>1. Cartões de Resumo</h3>
+                <ul>
+                  <li>
+                    <strong>Total de Apontamentos:</strong> quantidade de registros lançados em{' '}
+                    <em>Apontamentos de Produção</em> cuja data de início está no período filtrado.
+                  </li>
+                  <li>
+                    <strong>Total de Ordens:</strong> quantidade de <em>Ordens de Fabricação</em> distintas que
+                    tiveram apontamentos no período.
+                  </li>
+                  <li>
+                    <strong>Horas Apontadas:</strong> soma das horas trabalhadas em cada apontamento (calculadas entre a
+                    data/hora de início e a data/hora de término).
+                  </li>
+                  <li>
+                    <strong>Total de Paradas e Horas Paradas:</strong> quantidade de registros e soma de duração das
+                    ocorrências lançadas em <em>Paradas de Máquina</em> com início no período.
+                  </li>
+                </ul>
+              </section>
+
+              <section className="dashboard-vendas-help-modal__section">
+                <h3>2. Indicadores de Produção (OEE)</h3>
+                <ul>
+                  <li>
+                    <strong>Tempo Programado:</strong> multiplicação das máquinas com movimentação no período, pelos
+                    dias do intervalo e pelas horas diárias dos turnos configurados no <em>Cadastro da Empresa</em>{' '}
+                    (ou 24h por dia quando não houver turnos configurados).
+                  </li>
+                  <li>
+                    <strong>Disponibilidade (%):</strong> divide o <em>Tempo em Operação</em> pelo{' '}
+                    <em>Tempo Planejado de Produção</em>. Do Tempo Programado são descontadas paradas de descanso,
+                    intervalo e refeição para chegar ao Tempo Planejado; em seguida descontam-se as paradas não
+                    programadas (quebras e falhas) para obter o Tempo em Operação.
+                  </li>
+                  <li>
+                    <strong>Performance (%):</strong> compara o tempo padrão esperado para fabricar a quantidade
+                    apontada com o Tempo em Operação real. O tempo padrão vem da capacidade por hora (ou tempo por
+                    peça) cadastrada nas <em>Operações do Roteiro/Processo</em> de cada item (ou no cadastro de
+                    planejamento do produto). Caso as operações do produto não tenham essa taxa cadastrada, o indicador
+                    fica zerado.
+                  </li>
+                  <li>
+                    <strong>Qualidade (%):</strong> proporção de peças boas sobre o total produzido (
+                    <code>(Total Produzido - Peças Refugadas) ÷ Total Produzido</code>), considerando refugo os
+                    apontamentos registrados com motivo de rejeição.
+                  </li>
+                  <li>
+                    <strong>OEE (%):</strong> eficiência global dos equipamentos no período, resultado de{' '}
+                    <code>Disponibilidade × Performance × Qualidade</code>.
+                  </li>
+                </ul>
+              </section>
+
+              <section className="dashboard-vendas-help-modal__section">
+                <h3>3. Gráficos e Tabelas</h3>
+                <ul>
+                  <li>
+                    <strong>Evolução Mensal:</strong> mostra mês a mês <em>OEE</em>, <em>Disponibilidade</em> e{' '}
+                    <em>Performance</em> em comparação à linha de <em>Meta</em> padrão (<code>70%</code>). Meses sem
+                    apontamentos aparecem zerados.
+                  </li>
+                  <li>
+                    <strong>Quantidades Mensais:</strong> compara as quantidades aprovadas (sem rejeição) e refugadas
+                    (com motivo de rejeição) em cada mês.
+                  </li>
+                  <li>
+                    <strong>Tempos Mensais:</strong> distribui as horas de cada mês entre <em>Tempo Produtivo</em>{' '}
+                    (proporcional às peças boas), <em>Não Qualidade</em> (tempo perdido com refugos) e{' '}
+                    <em>Tempo Parado</em>.
+                  </li>
+                  <li>
+                    <strong>Produção por Máquina e por Centro de Trabalho:</strong> somam as <em>Horas Apontadas</em>{' '}
+                    em cada máquina e no respectivo centro de trabalho vinculado no <em>Cadastro de Máquinas</em>.
+                  </li>
+                  <li>
+                    <strong>Motivos de Parada:</strong> agrupam horas e ocorrências por motivo cadastrado em{' '}
+                    <em>Motivos de Parada</em>, indicando se trata de parada programada ou não.
+                  </li>
+                </ul>
+              </section>
+            </div>
+
+            <footer className="modal-card__footer">
+              <button
+                type="button"
+                className="secondary-button modal-card__close"
+                onClick={() => setHelpModalOpen(false)}
+              >
+                Fechar
+              </button>
+            </footer>
+          </article>
+        </section>
+      ) : null}
     </main>
   );
 }

@@ -236,6 +236,23 @@ export interface NFeIbsCbsItemModel {
   vCBS: string;
 }
 
+/**
+ * CSTs de IBS/CBS cujo grupo `<gIBSCBS>` não existe no schema NF-e (SITR_IND_GIBSCBS = 0).
+ * - 400: Isenção (somente CST e cClassTrib)
+ * - 410: Imunidade e não incidência (somente CST e cClassTrib, ou gEstornoCred)
+ * - 620: Tributação monofásica (usa gIBSCBSMono)
+ * - 800: Transferência de crédito (usa gTransfCred)
+ * - 810: Ajustes de IBS na ZFM (usa gCredPresIBSZFM)
+ * - 811: Ajustes (usa gAjusteCompet)
+ * - 820: Tributação em documento específico (somente CST e cClassTrib)
+ */
+export const CSTS_IBSCBS_SEM_GRUPO = new Set(['400', '410', '620', '800', '810', '811', '820']);
+
+export function cstPermiteGIbsCbs(cst: string): boolean {
+  const clean = (cst || '').trim();
+  return clean === '' ? true : !CSTS_IBSCBS_SEM_GRUPO.has(clean);
+}
+
 export interface NFeIsItemModel {
   presente: boolean;
   CSTIS: string;
@@ -1307,30 +1324,77 @@ export function serializeNFeModelToXml(model: NFeXmlDocumentModel): string {
     }
 
     if (item.imposto.IBSCBS.presente) {
+      const cstIbsCbs = (item.imposto.IBSCBS.CST || '000').trim();
+      const baseIbsCbs = firstChildByLocalName(baseImposto, 'IBSCBS');
       const ibsEl = createEl(outDoc, 'IBSCBS');
-      ibsEl.appendChild(createEl(outDoc, 'CST', item.imposto.IBSCBS.CST || '000'));
+      ibsEl.appendChild(createEl(outDoc, 'CST', cstIbsCbs));
       ibsEl.appendChild(createEl(outDoc, 'cClassTrib', item.imposto.IBSCBS.cClassTrib || '000001'));
-      const gIbsCbsEl = createEl(outDoc, 'gIBSCBS');
-      gIbsCbsEl.appendChild(createEl(outDoc, 'vBC', item.imposto.IBSCBS.vBC || '0.00'));
 
-      const gIbsUfEl = createEl(outDoc, 'gIBSUF');
-      gIbsUfEl.appendChild(createEl(outDoc, 'pIBSUF', item.imposto.IBSCBS.pIBSUF || '0.00'));
-      gIbsUfEl.appendChild(createEl(outDoc, 'vIBSUF', item.imposto.IBSCBS.vIBSUF || '0.00'));
-      gIbsCbsEl.appendChild(gIbsUfEl);
+      const indDoacao = firstChildByLocalName(baseIbsCbs, 'indDoacao');
+      if (indDoacao) ibsEl.appendChild(outDoc.importNode(indDoacao, true));
 
-      const gIbsMunEl = createEl(outDoc, 'gIBSMun');
-      gIbsMunEl.appendChild(createEl(outDoc, 'pIBSMun', item.imposto.IBSCBS.pIBSMun || '0.00'));
-      gIbsMunEl.appendChild(createEl(outDoc, 'vIBSMun', item.imposto.IBSCBS.vIBSMun || '0.00'));
-      gIbsCbsEl.appendChild(gIbsMunEl);
+      if (cstPermiteGIbsCbs(cstIbsCbs)) {
+        const baseGIbsCbs = firstChildByLocalName(baseIbsCbs, 'gIBSCBS');
+        const baseGIbsUf = firstChildByLocalName(baseGIbsCbs, 'gIBSUF');
+        const baseGIbsMun = firstChildByLocalName(baseGIbsCbs, 'gIBSMun');
+        const baseGCbs = firstChildByLocalName(baseGIbsCbs, 'gCBS');
 
-      gIbsCbsEl.appendChild(createEl(outDoc, 'vIBS', item.imposto.IBSCBS.vIBS || '0.00'));
+        const gIbsCbsEl = createEl(outDoc, 'gIBSCBS');
+        gIbsCbsEl.appendChild(createEl(outDoc, 'vBC', item.imposto.IBSCBS.vBC || '0.00'));
 
-      const gCbsEl = createEl(outDoc, 'gCBS');
-      gCbsEl.appendChild(createEl(outDoc, 'pCBS', item.imposto.IBSCBS.pCBS || '0.00'));
-      gCbsEl.appendChild(createEl(outDoc, 'vCBS', item.imposto.IBSCBS.vCBS || '0.00'));
-      gIbsCbsEl.appendChild(gCbsEl);
+        const gIbsUfEl = createEl(outDoc, 'gIBSUF');
+        gIbsUfEl.appendChild(createEl(outDoc, 'pIBSUF', item.imposto.IBSCBS.pIBSUF || '0.00'));
+        for (const extraTag of ['gDif', 'gDevTrib', 'gRed']) {
+          const extraNode = firstChildByLocalName(baseGIbsUf, extraTag);
+          if (extraNode) gIbsUfEl.appendChild(outDoc.importNode(extraNode, true));
+        }
+        gIbsUfEl.appendChild(createEl(outDoc, 'vIBSUF', item.imposto.IBSCBS.vIBSUF || '0.00'));
+        gIbsCbsEl.appendChild(gIbsUfEl);
 
-      ibsEl.appendChild(gIbsCbsEl);
+        const gIbsMunEl = createEl(outDoc, 'gIBSMun');
+        gIbsMunEl.appendChild(createEl(outDoc, 'pIBSMun', item.imposto.IBSCBS.pIBSMun || '0.00'));
+        for (const extraTag of ['gDif', 'gDevTrib', 'gRed']) {
+          const extraNode = firstChildByLocalName(baseGIbsMun, extraTag);
+          if (extraNode) gIbsMunEl.appendChild(outDoc.importNode(extraNode, true));
+        }
+        gIbsMunEl.appendChild(createEl(outDoc, 'vIBSMun', item.imposto.IBSCBS.vIBSMun || '0.00'));
+        gIbsCbsEl.appendChild(gIbsMunEl);
+
+        gIbsCbsEl.appendChild(createEl(outDoc, 'vIBS', item.imposto.IBSCBS.vIBS || '0.00'));
+
+        const gCbsEl = createEl(outDoc, 'gCBS');
+        gCbsEl.appendChild(createEl(outDoc, 'pCBS', item.imposto.IBSCBS.pCBS || '0.00'));
+        for (const extraTag of ['gDif', 'gDevTrib', 'gRed']) {
+          const extraNode = firstChildByLocalName(baseGCbs, extraTag);
+          if (extraNode) gCbsEl.appendChild(outDoc.importNode(extraNode, true));
+        }
+        gCbsEl.appendChild(createEl(outDoc, 'vCBS', item.imposto.IBSCBS.vCBS || '0.00'));
+        gIbsCbsEl.appendChild(gCbsEl);
+
+        for (const extraGroupTag of ['gTribRegular', 'gTribCompraGov']) {
+          const extraGroup = firstChildByLocalName(baseGIbsCbs, extraGroupTag);
+          if (extraGroup) gIbsCbsEl.appendChild(outDoc.importNode(extraGroup, true));
+        }
+
+        ibsEl.appendChild(gIbsCbsEl);
+
+        const gCredPresOper = firstChildByLocalName(baseIbsCbs, 'gCredPresOper');
+        if (gCredPresOper) ibsEl.appendChild(outDoc.importNode(gCredPresOper, true));
+      } else {
+        const grupoPorCst: Record<string, string> = {
+          '410': 'gEstornoCred',
+          '620': 'gIBSCBSMono',
+          '800': 'gTransfCred',
+          '810': 'gCredPresIBSZFM',
+          '811': 'gAjusteCompet',
+        };
+        const grupoTag = grupoPorCst[cstIbsCbs];
+        if (grupoTag) {
+          const grupoNode = firstChildByLocalName(baseIbsCbs, grupoTag);
+          if (grupoNode) ibsEl.appendChild(outDoc.importNode(grupoNode, true));
+        }
+      }
+
       impEl.appendChild(ibsEl);
     }
 
@@ -1648,7 +1712,7 @@ export function recalcularTotaisNFe(model: NFeXmlDocumentModel): NFeXmlDocumentM
       vICMSUFRemet += toNum(item.imposto.ICMSUFDest.vICMSUFRemet);
     }
 
-    if (item.imposto.IBSCBS.presente) {
+    if (item.imposto.IBSCBS.presente && cstPermiteGIbsCbs(item.imposto.IBSCBS.CST)) {
       vBCIBSCBS += toNum(item.imposto.IBSCBS.vBC);
       vIBSUF += toNum(item.imposto.IBSCBS.vIBSUF);
       vIBSMun += toNum(item.imposto.IBSCBS.vIBSMun);

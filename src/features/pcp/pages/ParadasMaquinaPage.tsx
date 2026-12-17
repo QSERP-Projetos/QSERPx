@@ -19,6 +19,7 @@ import { GlobalConfig } from '../../../services/globalConfig';
 import {
   alterarParadaMaquinaCronometroCall,
   buscaOFCall,
+  cancelarParadaMaquinaCall,
   incluirParadaMaquinaCronometroCall,
   incluirParadaMaquinaPadraoCall,
   listMotivoParadaMaquinaCall,
@@ -169,17 +170,32 @@ const isParadaCronometroTipo = (row: any) =>
     getFirstFilledValue(row, ['origem_Parada', 'Origem_Parada', 'origemParada', 'origem_Apont', 'Origem_Apont', 'origemApont']) ?? '',
   ).trim() === '7';
 
-// Cronômetro ainda em aberto: sem data/hora fim, pendente de finalização.
+const getParadaSituacao = (row: any): number => {
+  const raw = getFirstFilledValue(row, ['situacao_Apontamento', 'Situacao_Apontamento', 'situacaoApontamento']);
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+// Cronômetro ainda em aberto: Situacao_Apontamento = 0 e sem data/hora fim.
 const isParadaCronometroAberta = (row: any) => {
   if (!isParadaCronometroTipo(row)) return false;
+  if (getParadaSituacao(row) !== 0) return false;
   const { fimData, fimHora } = resolveParadaListRow(row);
   return !fimHora.trim() && (fimData === '-' || !fimData.trim());
 };
 
-type CronometroStatus = 'pendente' | 'concluido' | null;
+const podeCancelarParada = (row: any) => {
+  const numApont = Number(getFirstFilledValue(row, ['num_Apontamento', 'Num_Apontamento', 'numApontamento']) ?? 0);
+  if (!Number.isFinite(numApont) || numApont <= 0) return false;
+  const sit = getParadaSituacao(row);
+  return sit === 0 || sit === 1 || sit === 2 || sit === 4;
+};
+
+type CronometroStatus = 'pendente' | 'concluido' | 'cancelado' | null;
 
 const getParadaCronometroStatus = (row: any): CronometroStatus => {
   if (!isParadaCronometroTipo(row)) return null;
+  if (getParadaSituacao(row) === 9) return 'cancelado';
   return isParadaCronometroAberta(row) ? 'pendente' : 'concluido';
 };
 
@@ -222,6 +238,8 @@ export function ParadasMaquinaPage() {
   const [finalizarOpen, setFinalizarOpen] = useState(false);
   const [finalizarRow, setFinalizarRow] = useState<any | null>(null);
   const [finalizando, setFinalizando] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
+  const [confirmarCancelamento, setConfirmarCancelamento] = useState(false);
 
   const paradaCronometro = isCronometroTipo(GlobalConfig.getTipoParadaMaquina());
 
@@ -518,13 +536,66 @@ export function ParadasMaquinaPage() {
   const [detalheRow, setDetalheRow] = useState<any | null>(null);
 
   const abrirConsulta = (row: any) => {
+    setConfirmarCancelamento(false);
     setDetalheRow(row);
     setDetalheOpen(true);
   };
 
   const abrirFinalizarCronometro = (row: any) => {
+    setConfirmarCancelamento(false);
     setFinalizarRow(row);
     setFinalizarOpen(true);
+  };
+
+  const handleCancelarParada = async (row: any, fecharModal: 'finalizar' | 'detalhe') => {
+    const baseUrl = GlobalConfig.getBaseUrl();
+    const token = GlobalConfig.getJwToken();
+    const codigoEmpresa = GlobalConfig.getCodEmpresa();
+
+    if (!baseUrl || !token || !codigoEmpresa || !row) {
+      showToast('Sessão inválida para cancelar parada.', 'error');
+      return;
+    }
+
+    const numApontamento = Number(getFirstFilledValue(row, ['num_Apontamento', 'Num_Apontamento', 'numApontamento']) ?? 0);
+    if (!Number.isFinite(numApontamento) || numApontamento <= 0) {
+      showToast('Número do apontamento da parada não encontrado.', 'error');
+      return;
+    }
+
+    const numOrdem = String(getFirstFilledValue(row, ['num_Ordem', 'Num_Ordem', 'numOrdem']) ?? '').trim();
+    const numMaquina = String(getFirstFilledValue(row, ['num_Maquina', 'Num_Maquina', 'numMaquina']) ?? '').trim();
+
+    setCancelando(true);
+    try {
+      const resp = await cancelarParadaMaquinaCall(baseUrl, token, {
+        codigoEmpresa,
+        numApontamento,
+        numOrdem,
+        numMaquina,
+        usuario: GlobalConfig.getUsuario(),
+      });
+
+      if (!resp.succeeded) {
+        showToast(getApiErrorMessage(resp, 'Falha ao cancelar parada de máquina.'), 'error');
+        return;
+      }
+
+      showToast('Parada de máquina cancelada com sucesso.', 'success');
+      setConfirmarCancelamento(false);
+      if (fecharModal === 'finalizar') {
+        setFinalizarOpen(false);
+        setFinalizarRow(null);
+      } else {
+        setDetalheOpen(false);
+        setDetalheRow(null);
+      }
+      void carregar();
+    } catch (error: any) {
+      showToast(error?.message || 'Erro ao cancelar parada de máquina.', 'error');
+    } finally {
+      setCancelando(false);
+    }
   };
 
   const handleFinalizarCronometroParada = async () => {
@@ -790,11 +861,27 @@ export function ParadasMaquinaPage() {
                           status={
                             cronometroStatus ? (
                               <StatusBadge
-                                tone={cronometroStatus === 'pendente' ? 'warning' : 'success'}
-                                title={cronometroStatus === 'pendente' ? 'Parada cronômetro pendente de finalização' : 'Parada cronômetro concluída'}
+                                tone={
+                                  cronometroStatus === 'pendente'
+                                    ? 'warning'
+                                    : cronometroStatus === 'cancelado'
+                                      ? 'neutral'
+                                      : 'success'
+                                }
+                                title={
+                                  cronometroStatus === 'pendente'
+                                    ? 'Parada cronômetro pendente de finalização'
+                                    : cronometroStatus === 'cancelado'
+                                      ? 'Parada cronômetro cancelada'
+                                      : 'Parada cronômetro concluída'
+                                }
                               >
                                 <IoTimeOutline size={13} aria-hidden="true" />
-                                {cronometroStatus === 'pendente' ? 'Pendente' : 'Concluído'}
+                                {cronometroStatus === 'pendente'
+                                  ? 'Pendente'
+                                  : cronometroStatus === 'cancelado'
+                                    ? 'Cancelada'
+                                    : 'Concluído'}
                               </StatusBadge>
                             ) : null
                           }
@@ -1003,14 +1090,43 @@ export function ParadasMaquinaPage() {
               <button
                 className="secondary-button modal-card__close"
                 type="button"
+                disabled={finalizando || cancelando}
                 onClick={() => {
+                  setConfirmarCancelamento(false);
                   setFinalizarOpen(false);
                   setFinalizarRow(null);
                 }}
               >
-                Cancelar
+                Voltar
               </button>
-              <button className="primary-button" type="button" onClick={() => void handleFinalizarCronometroParada()} disabled={finalizando}>
+              {podeCancelarParada(finalizarRow) && !confirmarCancelamento && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  style={{ color: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                  disabled={finalizando || cancelando}
+                  onClick={() => setConfirmarCancelamento(true)}
+                >
+                  Cancelar parada
+                </button>
+              )}
+              {podeCancelarParada(finalizarRow) && confirmarCancelamento && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  style={{ backgroundColor: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                  disabled={finalizando || cancelando}
+                  onClick={() => void handleCancelarParada(finalizarRow, 'finalizar')}
+                >
+                  {cancelando ? 'Cancelando...' : 'Confirmar cancelamento'}
+                </button>
+              )}
+              <button
+                className="primary-button"
+                type="button"
+                onClick={() => void handleFinalizarCronometroParada()}
+                disabled={finalizando || cancelando}
+              >
                 {finalizando ? 'Finalizando...' : 'Finalizar'}
               </button>
             </div>
@@ -1024,6 +1140,7 @@ export function ParadasMaquinaPage() {
             <header className="modal-card__header">
               <h2>Consulta de Parada de Máquina</h2>
               <ModalHeaderActions onClose={() => {
+                  setConfirmarCancelamento(false);
                   setDetalheOpen(false);
                   setDetalheRow(null);
                 }} expandable={false} />
@@ -1061,10 +1178,34 @@ export function ParadasMaquinaPage() {
             </div>
 
             <div className="form-actions">
+              {podeCancelarParada(detalheRow) && !confirmarCancelamento && (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  style={{ color: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                  disabled={cancelando}
+                  onClick={() => setConfirmarCancelamento(true)}
+                >
+                  Cancelar parada
+                </button>
+              )}
+              {podeCancelarParada(detalheRow) && confirmarCancelamento && (
+                <button
+                  className="primary-button"
+                  type="button"
+                  style={{ backgroundColor: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                  disabled={cancelando}
+                  onClick={() => void handleCancelarParada(detalheRow, 'detalhe')}
+                >
+                  {cancelando ? 'Cancelando...' : 'Confirmar cancelamento'}
+                </button>
+              )}
               <button
                 className="secondary-button modal-card__close"
                 type="button"
+                disabled={cancelando}
                 onClick={() => {
+                  setConfirmarCancelamento(false);
                   setDetalheOpen(false);
                   setDetalheRow(null);
                 }}

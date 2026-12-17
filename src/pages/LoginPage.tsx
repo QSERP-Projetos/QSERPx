@@ -15,6 +15,7 @@ import { ROUTES } from '../constants/routes';
 import { GlobalConfig } from '../services/globalConfig';
 import {
   authLoginCall,
+  executarMigrationCall,
   healthCheckCall,
 } from '../services/apiCalls';
 import { completeCompanySession } from '../services/authFlow';
@@ -96,6 +97,14 @@ export function LoginPage() {
       if (!health.succeeded) {
         showToast('Problemas para se comunicar com a API.', 'error');
         return;
+      }
+
+      // Garante que os scripts de migração foram aplicados antes de o login consultar tabelas EF Core;
+      // se a API já aplicou nesta instância, retorna imediatamente com executouAgora = false (visível no F12).
+      try {
+        await executarMigrationCall(baseUrl);
+      } catch {
+        // não bloqueia o fluxo de login
       }
 
       const usuarioUpper = emailTrimmed.toUpperCase();
