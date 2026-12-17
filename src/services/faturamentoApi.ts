@@ -62,6 +62,7 @@ export interface FaturamentoCombosDto {
   somaValoresImposto: boolean;
   tipoDanfePadrao: number;
   ufEmpresa?: string | null;
+  modoGrupoPisCofins: string;
   seriesNfe: SerieDisponivelDto[];
   seriesServico: SerieDisponivelDto[];
   naturezasSaida: NaturezaOperacaoFaturamentoDto[];
