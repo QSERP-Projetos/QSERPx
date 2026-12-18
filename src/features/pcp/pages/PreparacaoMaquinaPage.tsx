@@ -358,8 +358,8 @@ export function PreparacaoMaquinaPage() {
         listPreparacaoMaquinaCall(baseUrl, token, {
           codigoEmpresa,
           numOrdem,
-          dataInicio: dataInicio.trim() || formatToday(),
-          dataFim: dataFim.trim() || formatToday(),
+          dataInicio: dataInicio.trim(),
+          dataFim: dataFim.trim(),
           numMaquina,
           situacaoOF: Number(situacaoApont || '99') || 99,
           usuario: GlobalConfig.getUsuario(),
@@ -367,8 +367,16 @@ export function PreparacaoMaquinaPage() {
         listaMaquinasCall(baseUrl, token),
       ]);
 
-      setRows(getRows(prepResp.jsonBody || prepResp.data));
-      setMaquinas(toMaquinaOptions(maqResp.jsonBody || maqResp.data));
+      if (!prepResp.succeeded) {
+        setRows([]);
+        showToast(getApiErrorMessage(prepResp, 'Erro ao carregar preparação de máquina.'), 'error');
+      } else {
+        setRows(getRows(prepResp.jsonBody || prepResp.data));
+      }
+
+      if (maqResp.succeeded) {
+        setMaquinas(toMaquinaOptions(maqResp.jsonBody || maqResp.data));
+      }
     } catch (error: any) {
       showToast(error?.message || 'Erro ao carregar preparação de máquina.', 'error');
     } finally {

@@ -236,6 +236,7 @@ export class GlobalConfig {
       tipoApontProd,
       tipoApontMaoObra,
       tipoParadaMaquina,
+      tipoPreparacaoMaquina,
       permitirApontamentoSemOperacao,
       tipoMenuSistema,
     } = this.session;
@@ -246,6 +247,7 @@ export class GlobalConfig {
       tipoApontProd,
       tipoApontMaoObra,
       tipoParadaMaquina,
+      tipoPreparacaoMaquina,
       permitirApontamentoSemOperacao,
       tipoMenuSistema,
     };
