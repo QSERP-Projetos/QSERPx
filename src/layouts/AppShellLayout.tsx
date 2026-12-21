@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { Sidebar } from '../components/Sidebar';
 import { ConfigScreen } from '../components/ConfigScreen';
 import { QsAtualizaPage } from '../features/qs-atualiza/pages/QsAtualizaPage';
+import { ImpressoraUsuarioModal } from '../features/configuracoes/components/ImpressoraUsuarioModal';
 import { APP_NAME, APP_VERSION } from '../constants/appInfo';
 import { ROUTES } from '../constants/routes';
 import { STORAGE_KEYS } from '../constants/storageKeys';
@@ -53,11 +54,14 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
     DOC001: ROUTES.fiscalNotaAjuste,
     DOC002: ROUTES.fiscalApuracaoReformaTributaria,
     DOC003: ROUTES.fiscalFaturamento,
+    DOC004: ROUTES.fiscalRecebimento,
     FIS001: ROUTES.fiscalAliquotasLote,
     MAN001: ROUTES.manutencaoOrdens,
     FIN001: ROUTES.financeiroContasReceber,
     QSA001: ROUTES.qsAtualiza,
     QSA002: ROUTES.qsAtualizaVersoes,
+    CFG010: ROUTES.impressoras,
+    BAS004: ROUTES.impressoras,
   };
 
   const dashboardRouteByTitle =
@@ -102,6 +106,7 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
       ? ROUTES.fiscalNotaAjuste
       : undefined) ||
     (normalizedTitle.includes('faturamento') ? ROUTES.fiscalFaturamento : undefined) ||
+    (normalizedTitle.includes('recebimento') ? ROUTES.fiscalRecebimento : undefined) ||
     (normalizedTitle.includes('apuracao') &&
     (normalizedTitle.includes('reforma') || normalizedTitle.includes('cbs') || normalizedTitle.includes('ibs'))
       ? ROUTES.fiscalApuracaoReformaTributaria
@@ -144,7 +149,8 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
       : undefined) ||
     (normalizedTitle.includes('conta') && normalizedTitle.includes('receber')
       ? ROUTES.financeiroContasReceber
-      : undefined);
+      : undefined) ||
+    (normalizedTitle.includes('impressora') ? ROUTES.impressoras : undefined);
 
   return dashboardRouteByTitle || routeByCode || routeByTitle;
 };
@@ -169,6 +175,7 @@ export function AppShellLayout() {
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [logoutPending, setLogoutPending] = useState(false);
   const [configModalOpen, setConfigModalOpen] = useState(false);
+  const [impressoraModalOpen, setImpressoraModalOpen] = useState(false);
   const [qsAtualizaModalOpen, setQsAtualizaModalOpen] = useState(false);
   const [atualizandoAtivo, setAtualizandoAtivo] = useState(() => GlobalConfig.isAtualizando());
 
@@ -410,6 +417,14 @@ export function AppShellLayout() {
             setMobileNavOpen(false);
             setConfigModalOpen(true);
           }}
+          onOpenImpressoraModal={() => {
+            setMobileNavOpen(false);
+            setImpressoraModalOpen(true);
+          }}
+          onOpenImpressorasPage={() => {
+            setMobileNavOpen(false);
+            navigate(ROUTES.impressoras);
+          }}
           onShowInfo={(message) => showToast(message, 'info')}
           isTransactionActive={isTransactionActive}
           isHomeActive={isHomeRoute}
@@ -575,6 +590,15 @@ export function AppShellLayout() {
           document.body,
         )
         : null}
+
+      <ImpressoraUsuarioModal
+        open={impressoraModalOpen}
+        onClose={() => setImpressoraModalOpen(false)}
+        onOpenCadastroImpressoras={() => {
+          setImpressoraModalOpen(false);
+          navigate(ROUTES.impressoras);
+        }}
+      />
 
     </div>
   );

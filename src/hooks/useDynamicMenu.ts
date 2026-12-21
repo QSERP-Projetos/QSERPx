@@ -218,6 +218,39 @@ export const useDynamicMenu = () => {
           }
         }
 
+        // Garante subitem Recebimento em Documentos Fiscais (ainda sem transacao obrigatoria no banco)
+        const docIndex = menusComDocumentos.findIndex(
+          (item) => item.id === 'documentos-fiscais' || item.transactionCode === 'DOC',
+        );
+        if (docIndex >= 0) {
+          const docMenu = menusComDocumentos[docIndex];
+          const hasRecebimento = docMenu.subitems.some(
+            (sub) =>
+              String(sub.transactionCode || '').toUpperCase() === 'DOC004' ||
+              String(sub.title || '').trim().toLowerCase() === 'recebimento',
+          );
+          if (!hasRecebimento) {
+            menusComDocumentos[docIndex] = {
+              ...docMenu,
+              subitems: [...docMenu.subitems, { title: 'Recebimento', transactionCode: 'DOC004' }],
+            };
+          }
+        } else {
+          const fiscalIdx = menusComDocumentos.findIndex((item) => item.id === 'fiscal' || item.transactionCode === 'FIS');
+          const novoDoc: MenuItem = {
+            id: 'documentos-fiscais',
+            title: 'Documentos Fiscais',
+            icon: 'document-text-outline',
+            transactionCode: 'DOC',
+            subitems: [{ title: 'Recebimento', transactionCode: 'DOC004' }],
+          };
+          if (fiscalIdx >= 0) {
+            menusComDocumentos.splice(fiscalIdx + 1, 0, novoDoc);
+          } else {
+            menusComDocumentos.push(novoDoc);
+          }
+        }
+
         // Oculta a opção Almoxarifado (em desenvolvimento) e exibe o módulo Básico apenas com as transações permitidas
         const menusFiltrados = menusComDocumentos
           .map((menu) => ({

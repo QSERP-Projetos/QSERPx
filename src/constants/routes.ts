@@ -29,6 +29,7 @@ export const ROUTES = {
   servicoNotaFiscal: '/servico/nota-fiscal',
   fiscalNotaAjuste: '/fiscal/notas-ajuste',
   fiscalFaturamento: '/fiscal/faturamento',
+  fiscalRecebimento: '/fiscal/recebimento',
   fiscalApuracaoReformaTributaria: '/fiscal/apuracao-reforma-tributaria',
   fiscalAliquotasLote: '/fiscal/atualizar-aliquotas-lote',
   segurancaUsuarios: '/seguranca/usuarios',
@@ -42,4 +43,5 @@ export const ROUTES = {
   financeiroContasReceber: '/financeiro/contas-receber',
   qsAtualiza: '/qs-atualiza',
   qsAtualizaVersoes: '/qs-atualiza/versoes',
+  impressoras: '/impressoras',
 } as const;
