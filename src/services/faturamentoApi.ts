@@ -75,7 +75,7 @@ export interface FaturamentoCombosDto {
   destinatarios: ComboOptionDto[];
 }
 
-export type AbaGerenciadorNfe = 'emitidas' | 'canc_divergentes' | 'pre_emitidas' | 'todas';
+export type AbaGerenciadorNfe = 'emitidas' | 'importadas' | 'canc_divergentes' | 'pre_emitidas' | 'todas';
 
 export interface NotaFiscalGerenciadorItemDto {
   numNotaFiscal: string;
@@ -895,8 +895,10 @@ export const getNowHm = (): string => {
 
 export const abrirBlobPdf = (pdfBlob: Blob) => {
   const blobUrl = URL.createObjectURL(pdfBlob);
-  const opened = window.open(blobUrl, '_blank', 'noopener,noreferrer');
-  if (!opened) {
+  const opened = window.open(blobUrl, '_blank');
+  if (opened) {
+    opened.opener = null;
+  } else {
     const a = document.createElement('a');
     a.href = blobUrl;
     a.target = '_blank';
@@ -1381,5 +1383,484 @@ export async function salvarParcelasFinalizar(req: SalvarParcelasFinalizarReques
     { timeoutMs: 60000 },
   );
   if (!resp.succeeded || !resp.data) throw new Error(extractError(resp, 'Erro ao finalizar parcelas e transmitir NF-e.'));
+  return resp.data;
+}
+
+// ---------------------------------------------------------------------------
+// GERENCIADOR B2B (CLIENTES Tipo_Compl_NFe = 4)
+// ---------------------------------------------------------------------------
+
+export interface NotaFiscalB2BItemDto {
+  numNotaFiscal: string;
+  serNotaFiscal: string;
+  dataEmissao: string;
+  entradaSaida: string;
+  tipoNotaFiscal: string;
+  tipoNotaDescricao: string;
+  codigoCfo?: string | null;
+  codigoCliente: number;
+  nomeCliente: string;
+  diretorioEdi?: string | null;
+  valorTotalNota: number;
+  situacaoNota: number;
+  situacaoDescricao: string;
+  chaveAcessoNfe?: string | null;
+  autorizacaoNfe?: string | null;
+  autorizada: boolean;
+  possuiXml: boolean;
+}
+
+export interface GerenciadorB2BResponseDto {
+  clientesB2B: ComboOptionDto[];
+  notas: NotaFiscalB2BItemDto[];
+}
+
+export async function listarNotasB2B(params: {
+  dataInicio?: string;
+  dataFim?: string;
+  codigoCliente?: number;
+  numNota?: string;
+}): Promise<GerenciadorB2BResponseDto> {
+  const { baseUrl, headers, codigoEmpresa } = getCtx();
+  const query: Record<string, string | number> = { codigoEmpresa };
+  if (params.dataInicio) query.dataInicio = params.dataInicio;
+  if (params.dataFim) query.dataFim = params.dataFim;
+  if (params.codigoCliente && params.codigoCliente > 0) query.codigoCliente = params.codigoCliente;
+  if (params.numNota?.trim()) query.numNota = params.numNota.trim();
+
+  const resp = await apiManager.makeApiCall<GerenciadorB2BResponseDto>(
+    `${baseUrl}/api/v1/faturamento/b2b/notas`,
+    ApiCallType.GET,
+    headers,
+    query,
+  );
+  if (!resp.succeeded || !resp.data) throw new Error(extractError(resp, 'Erro ao listar notas fiscais B2B.'));
+  return {
+    clientesB2B: Array.isArray(resp.data.clientesB2B) ? resp.data.clientesB2B : [],
+    notas: Array.isArray(resp.data.notas) ? resp.data.notas : [],
+  };
+}
+
+export async function baixarXmlB2B(numNotaFiscal: string, serNotaFiscal: string): Promise<string> {
+  const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
+  const resp = await apiManager.makeApiCall<Blob>(
+    `${baseUrl}/api/v1/faturamento/b2b/baixar`,
+    ApiCallType.POST,
+    headers,
+    {},
+    { codigoEmpresa, numNotaFiscal, serNotaFiscal, usuario },
+    { responseType: 'blob', timeoutMs: 60000 },
+  );
+  if (!resp.succeeded || !(resp.data instanceof Blob) || resp.data.size === 0) {
+    throw new Error(extractError(resp, 'Não foi possível gerar o arquivo XML B2B.'));
+  }
+
+  const fileName = `nfeProcB2B-${numNotaFiscal}-${serNotaFiscal}.xml`;
+  const url = URL.createObjectURL(resp.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 15000);
+  return fileName;
+}
+
+export async function enviarEmailB2B(
+  numNotaFiscal: string,
+  serNotaFiscal: string,
+  destinatarios: string,
+): Promise<string> {
+  const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
+  const resp = await apiManager.makeApiCall<{ sucesso: boolean; mensagem: string }>(
+    `${baseUrl}/api/v1/faturamento/b2b/enviar-email`,
+    ApiCallType.POST,
+    headers,
+    {},
+    { codigoEmpresa, numNotaFiscal, serNotaFiscal, destinatarios, usuario },
+    { timeoutMs: 60000 },
+  );
+  if (!resp.succeeded) throw new Error(extractError(resp, 'Erro ao enviar XML B2B por e-mail.'));
+  return resp.data?.mensagem || 'XML B2B enviado por e-mail com sucesso.';
+}
+
+// ---------------------------------------------------------------------------
+// ABA IMPORTADAS (Imp_Nota_Fiscal* / TXT -> Pré-Nota -> NF Entrada)
+// ---------------------------------------------------------------------------
+
+export type FiltroImportadasNfe = 'pendentes' | 'emitidas' | 'todas';
+
+export interface ImpNotaFiscalResumoDto {
+  codigoImportacao: number;
+  dataImportacao: string;
+  nomeArquivo: string;
+  numNotaFiscal?: string | null;
+  serNotaFiscal?: string | null;
+  entradaSaida?: string | null;
+  dataEmissao?: string | null;
+  nomeDestinatario: string;
+  nomeDestinatarioTxt?: string | null;
+  cnpjDestinatario?: string | null;
+  tipoDestinatario?: string | null;
+  codigoDestinatario?: number | null;
+  qtdItens: number;
+  valorTotalNf: number;
+  pendente: boolean;
+}
+
+export interface ImpNotaFiscalItemDto {
+  numItem: number;
+  codigoProdutoImp: string;
+  descricaoProduto?: string | null;
+  unidadeMedidaImp?: string | null;
+  quantidadeImp: number;
+  valorUnitarioImp: number;
+  valorTotalItem: number;
+  codigoMaterial?: string | null;
+  descricaoMaterial?: string | null;
+  unidadeMedida?: string | null;
+  qtdMaterial: number;
+  codigoFiscal?: string | null;
+  classificacaoFiscal?: string | null;
+  origemMercadoria?: string | null;
+  tributacaoIcms?: string | null;
+  percBaseIcms: number;
+  valorBaseIcms: number;
+  aliquotaIcms: number;
+  valorIcms: number;
+  codigoCsosn?: string | null;
+  valorBaseIcmsSn: number;
+  aliquotaIcmsSn: number;
+  tributacaoIpi?: string | null;
+  codigoEnqIpi?: string | null;
+  valorBaseIpi: number;
+  aliquotaIpi: number;
+  valorIpi: number;
+  valorBaseIi: number;
+  valorIi: number;
+  valorDespAdu: number;
+  valorIof: number;
+  tributacaoPis?: string | null;
+  valorBasePis: number;
+  aliquotaPis: number;
+  valorPis: number;
+  tributacaoCofins?: string | null;
+  valorBaseCofins: number;
+  aliquotaCofins: number;
+  valorCofins: number;
+  valorFrete: number;
+  valorSeguro: number;
+  valorDesconto: number;
+  valorOutros: number;
+  cstIs?: string | null;
+  classTribIs?: string | null;
+  cstIbsCbs?: string | null;
+  classTribIbsCbs?: string | null;
+}
+
+export interface ImpNotaFiscalDiAdicDto {
+  numAdicao: number;
+  numSeqAdicao: number;
+  codigoFabricante?: string | null;
+  valorDesconto: number;
+  numeroDrawback?: string | null;
+}
+
+export interface ImpNotaFiscalDiDto {
+  numItem: number;
+  numeroDi: string;
+  dataRegistroDi?: string | null;
+  codigoLocalDesemb?: number | null;
+  nomeLocalDesemb?: string | null;
+  ufDesemb?: string | null;
+  dataDesemb?: string | null;
+  codigoExportador?: string | null;
+  viaTransporte?: number | null;
+  valorAfrmm?: number | null;
+  tipoIntermediario?: number | null;
+  codigoCliente?: number | null;
+  cnpjEncomendante?: string | null;
+  ufTerceiro?: string | null;
+  adicoes: ImpNotaFiscalDiAdicDto[];
+}
+
+export interface ImpNotaFiscalDetalheDto {
+  codigoEmpresa: number;
+  codigoImportacao: number;
+  dataImportacao: string;
+  nomeArquivo: string;
+  numNotaFiscal?: string | null;
+  serNotaFiscal?: string | null;
+  entradaSaida?: string | null;
+  dataEmissao?: string | null;
+  nomeDestinatario?: string | null;
+  cnpjDestinatario?: string | null;
+  tipoDestinatario?: string | null;
+  codigoDestinatario?: number | null;
+  codigoTransportadora?: number | null;
+  nomeTransportadora?: string | null;
+  cnpjTransportadora?: string | null;
+  responsavelFrete?: number | null;
+  placaVeiculo?: string | null;
+  ufVeiculo?: string | null;
+  qtdVolumes?: number | null;
+  especieVolumes?: string | null;
+  pesoBruto?: number | null;
+  pesoLiquido?: number | null;
+  baseTotalIcms: number;
+  valorTotalIcms: number;
+  baseTotalIcmsSt: number;
+  valorTotalIcmsSt: number;
+  valorTotalItens: number;
+  valorTotalFrete: number;
+  valorTotalSeguro: number;
+  valorTotalDesconto: number;
+  valorTotalIi: number;
+  valorTotalIpi: number;
+  valorTotalPis: number;
+  valorTotalCofins: number;
+  valorTotalOutras: number;
+  valorTotalNf: number;
+  observacaoImp?: string | null;
+  pendente: boolean;
+  itens: ImpNotaFiscalItemDto[];
+  declaracoesImportacao: ImpNotaFiscalDiDto[];
+}
+
+export interface ImportarTxtNfeResult {
+  sucesso: boolean;
+  mensagem: string;
+  notasImportadas: number;
+  codigosImportacao: number[];
+  ultimoCodigoImportacao: number;
+  qtdItensTotal: number;
+  avisos: string[];
+}
+
+export interface MaterialBuscaOptionDto {
+  codigoMaterial: string;
+  descricao: string;
+  unidMedVenda?: string | null;
+  classificacaoFiscal?: string | null;
+}
+
+export async function listarNotasImportadas(params: {
+  filtro: FiltroImportadasNfe;
+  dataInicio?: string;
+  dataFim?: string;
+  busca?: string;
+}): Promise<ImpNotaFiscalResumoDto[]> {
+  const { baseUrl, headers, codigoEmpresa } = getCtx();
+  const query: Record<string, string | number> = { codigoEmpresa, filtro: params.filtro };
+  if (params.dataInicio) query.dataInicio = params.dataInicio;
+  if (params.dataFim) query.dataFim = params.dataFim;
+  if (params.busca?.trim()) query.busca = params.busca.trim();
+
+  const resp = await apiManager.makeApiCall<ImpNotaFiscalResumoDto[]>(
+    `${baseUrl}/api/v1/faturamento/importadas`,
+    ApiCallType.GET,
+    headers,
+    query,
+  );
+  if (!resp.succeeded) throw new Error(extractError(resp, 'Erro ao listar notas importadas.'));
+  return Array.isArray(resp.data) ? resp.data : [];
+}
+
+export async function verificarArquivoImportado(
+  nomeArquivo: string,
+): Promise<{ jaImportado: boolean; dataImportacaoAnterior?: string | null }> {
+  const { baseUrl, headers, codigoEmpresa } = getCtx();
+  const resp = await apiManager.makeApiCall<{ jaImportado: boolean; dataImportacaoAnterior?: string | null }>(
+    `${baseUrl}/api/v1/faturamento/importadas/verificar-arquivo`,
+    ApiCallType.GET,
+    headers,
+    { codigoEmpresa, nomeArquivo },
+  );
+  if (!resp.succeeded || !resp.data) return { jaImportado: false };
+  return resp.data;
+}
+
+export async function importarTxtNfe(payload: {
+  nomeArquivo: string;
+  conteudoTxt?: string;
+  conteudoTxtBase64?: string;
+  acrescentarIIObs?: boolean;
+}): Promise<ImportarTxtNfeResult> {
+  const { baseUrl, headers, codigoEmpresa } = getCtx();
+  const resp = await apiManager.makeApiCall<ImportarTxtNfeResult>(
+    `${baseUrl}/api/v1/ImportarTxtNFe`,
+    ApiCallType.POST,
+    headers,
+    {},
+    { codigoEmpresa, ...payload },
+    { timeoutMs: 60000 },
+  );
+  if (!resp.succeeded || !resp.data) throw new Error(extractError(resp, 'Erro ao importar arquivo TXT.'));
+  return resp.data;
+}
+
+export async function buscarMateriaisImportacao(busca: string): Promise<MaterialBuscaOptionDto[]> {
+  const { baseUrl, headers, codigoEmpresa } = getCtx();
+  const resp = await apiManager.makeApiCall<MaterialBuscaOptionDto[]>(
+    `${baseUrl}/api/v1/faturamento/importadas/materiais`,
+    ApiCallType.GET,
+    headers,
+    { codigoEmpresa, busca },
+  );
+  if (!resp.succeeded || !Array.isArray(resp.data)) return [];
+  return resp.data;
+}
+
+export async function obterDetalheImportada(codigoImportacao: number): Promise<ImpNotaFiscalDetalheDto> {
+  const { baseUrl, headers, codigoEmpresa } = getCtx();
+  const resp = await apiManager.makeApiCall<ImpNotaFiscalDetalheDto>(
+    `${baseUrl}/api/v1/faturamento/importadas/${codigoEmpresa}/${codigoImportacao}`,
+    ApiCallType.GET,
+    headers,
+  );
+  if (!resp.succeeded || !resp.data) throw new Error(extractError(resp, 'Erro ao carregar dados da nota importada.'));
+  return resp.data;
+}
+
+export async function salvarImportada(payload: {
+  codigoImportacao: number;
+  tipoDestinatario?: string | null;
+  codigoDestinatario?: number | null;
+  observacaoImp?: string | null;
+  itens: ImpNotaFiscalItemDto[];
+  declaracoesImportacao: ImpNotaFiscalDiDto[];
+}): Promise<string> {
+  const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
+  const resp = await apiManager.makeApiCall<{ sucesso: boolean; mensagem: string }>(
+    `${baseUrl}/api/v1/faturamento/importadas`,
+    ApiCallType.PUT,
+    headers,
+    {},
+    { codigoEmpresa, ...payload, usuario },
+  );
+  if (!resp.succeeded) throw new Error(extractError(resp, 'Erro ao salvar nota fiscal importada.'));
+  return resp.data?.mensagem || 'Dados da nota fiscal importada salvos com sucesso.';
+}
+
+export async function excluirImportada(codigoImportacao: number): Promise<string> {
+  const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
+  const resp = await apiManager.makeApiCall<{ sucesso: boolean; mensagem: string }>(
+    `${baseUrl}/api/v1/faturamento/importadas/${codigoEmpresa}/${codigoImportacao}`,
+    ApiCallType.DELETE,
+    headers,
+    { usuario },
+  );
+  if (!resp.succeeded) throw new Error(extractError(resp, 'Erro ao excluir nota fiscal importada.'));
+  return resp.data?.mensagem || 'Importação excluída com sucesso.';
+}
+
+export async function prepararEmissaoImportada(
+  codigoImportacao: number,
+): Promise<{ dados: EmissaoDiversaPrepDto; avisos: string[] }> {
+  const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
+  const resp = await apiManager.makeApiCall<{
+    sucesso: boolean;
+    dados: EmissaoDiversaPrepDto;
+    avisos?: string[];
+  }>(
+    `${baseUrl}/api/v1/faturamento/importadas/${codigoEmpresa}/${codigoImportacao}/preparar-emissao`,
+    ApiCallType.POST,
+    headers,
+    { usuario },
+    {},
+  );
+  if (!resp.succeeded || !resp.data?.dados) {
+    throw new Error(extractError(resp, 'Erro ao preparar emissão da nota fiscal importada.'));
+  }
+  return {
+    dados: resp.data.dados,
+    avisos: Array.isArray(resp.data.avisos) ? resp.data.avisos : [],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// EMISSÃO DE NF DE ENTRADA (DEVOLUÇÃO DE NF EMITIDA — Q4 Devolução_Click)
+// ---------------------------------------------------------------------------
+
+export interface EmissaoEntradaDevolucaoPrepDto {
+  codigoEmpresa: number;
+  numNotaOrig: string;
+  serNotaOrig: string;
+  dataEmissaoOrig: string;
+  tipoNotaFiscalOrig: string;
+  codigoCfoOrig?: string | null;
+  descricaoCfoOrig?: string | null;
+  tipoOperacaoOrig: number;
+  atualizaEstoqueOrig: boolean;
+  geraOperFinOrig: boolean;
+  notaCancelada: boolean;
+  tipoDestinatario: string;
+  codigoDestinatario: number;
+  nomeDestinatario: string;
+  codigoTransportadora?: number | null;
+  observacao?: string | null;
+  serieSelecionada: string;
+  proximoNumeroNf: number;
+  seriesDisponiveis: SerieDisponivelDto[];
+  permiteEstornarSaldoPedidos: boolean;
+  estornaSaldoPedidosPadrao: boolean;
+  permiteTipoNotaCred: boolean;
+  baseIcms: number;
+  valorIcms: number;
+  baseIpi: number;
+  valorTotalIpi: number;
+  valorTotalItens: number;
+  valorTotalNota: number;
+  itens: NotaFiscalItemDiversaDto[];
+}
+
+export interface ConfirmarEmissaoEntradaDevolucaoRequest {
+  numNotaOrig: string;
+  serNotaOrig: string;
+  serieNf: string;
+  destino: number;
+  tipoDanfe: number;
+  dataEmissao: string;
+  codigoCfo: string;
+  codigoTransportadora?: number | null;
+  tipoNotaCred?: number | null;
+  observacao?: string | null;
+  estornaSaldoPedidos: boolean;
+  confirmarPedidosEncerrados: boolean;
+  itens: NotaFiscalItemDiversaDto[];
+}
+
+export async function prepararEmissaoEntradaDevolucao(
+  numNotaOrig: string,
+  serNotaOrig: string,
+): Promise<EmissaoEntradaDevolucaoPrepDto> {
+  const { baseUrl, headers, codigoEmpresa } = getCtx();
+  const resp = await apiManager.makeApiCall<EmissaoEntradaDevolucaoPrepDto>(
+    `${baseUrl}/api/v1/faturamento/entrada-devolucao/${codigoEmpresa}/${encodeURIComponent(numNotaOrig)}/${encodeURIComponent(serNotaOrig)}`,
+    ApiCallType.GET,
+    headers,
+  );
+  if (!resp.succeeded || !resp.data) {
+    throw new Error(extractError(resp, 'Erro ao preparar NF de entrada / devolução.'));
+  }
+  return resp.data;
+}
+
+export async function confirmarEmissaoEntradaDevolucao(
+  req: ConfirmarEmissaoEntradaDevolucaoRequest,
+): Promise<ConfirmarEmissaoResultDto> {
+  const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
+  const resp = await apiManager.makeApiCall<ConfirmarEmissaoResultDto>(
+    `${baseUrl}/api/v1/faturamento/entrada-devolucao/confirmar`,
+    ApiCallType.POST,
+    headers,
+    {},
+    { codigoEmpresa, ...req, usuario },
+    { timeoutMs: 60000 },
+  );
+  if (!resp.succeeded || !resp.data) {
+    throw new Error(extractError(resp, 'Erro ao emitir NF de entrada / devolução.'));
+  }
   return resp.data;
 }

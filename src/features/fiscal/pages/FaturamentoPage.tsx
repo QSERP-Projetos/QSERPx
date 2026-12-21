@@ -3,17 +3,22 @@ import { useNavigate } from 'react-router-dom';
 import {
   IoArrowBack,
   IoBanOutline,
+  IoCheckmarkCircleOutline,
+  IoCloudUploadOutline,
   IoCodeSlashOutline,
   IoCreateOutline,
   IoDocumentTextOutline,
   IoEllipsisHorizontalOutline,
+  IoEyeOutline,
   IoFilterOutline,
   IoMailOutline,
   IoPaperPlaneOutline,
   IoPrintOutline,
   IoRefreshOutline,
+  IoReturnUpBackOutline,
   IoSearchOutline,
   IoShieldCheckmarkOutline,
+  IoSwapHorizontalOutline,
   IoTimeOutline,
   IoTrashOutline,
 } from 'react-icons/io5';
@@ -31,16 +36,19 @@ import { useTransactionAccess, verificarAcaoTransacao } from '../../../hooks/use
 import {
   consultarNfeSefaz,
   enviarEmailNotaFiscal,
+  excluirImportada,
   formatCurrencyBr,
-  getFirstDayMonthBr,
   getTodayBr,
   listarNotasGerenciador,
+  listarNotasImportadas,
   obterCombosFaturamento,
   reenviarXmlNotaFiscal,
   toBrDateFromIso,
   toIsoDateFromBr,
   type AbaGerenciadorNfe,
   type FaturamentoCombosDto,
+  type FiltroImportadasNfe,
+  type ImpNotaFiscalResumoDto,
   type NotaFiscalGerenciadorItemDto,
 } from '../../../services/faturamentoApi';
 import {
@@ -51,7 +59,9 @@ import {
   sortByComparator,
   type SortDirection,
 } from '../../../utils/tableSort';
+import { FaturamentoB2BModal } from '../components/FaturamentoB2BModal';
 import { FaturamentoEmissaoDiversaModal } from '../components/FaturamentoEmissaoDiversaModal';
+import { FaturamentoEmissaoEntradaModal } from '../components/FaturamentoEmissaoEntradaModal';
 import { FaturamentoEmissaoVendaModal } from '../components/FaturamentoEmissaoVendaModal';
 import { FaturamentoFilaModal } from '../components/FaturamentoFilaModal';
 import {
@@ -63,6 +73,8 @@ import {
   FaturamentoInutilizarModal,
   FaturamentoXmlModal,
 } from '../components/FaturamentoGerenciadorModais';
+import { FaturamentoImportadaDetalheModal } from '../components/FaturamentoImportadaDetalheModal';
+import { FaturamentoImportarTxtModal } from '../components/FaturamentoImportarTxtModal';
 
 type SortField = 'nota' | 'data' | 'tipo' | 'destinatario' | 'valor' | 'situacao';
 
@@ -85,10 +97,13 @@ export function FaturamentoPage() {
   const navigate = useNavigate();
   const { showToast } = useToast();
   const acoesTitleId = useId();
+  const excluirImpTitleId = useId();
   const permissaoStatus = useTransactionAccess('DOC003', 'Faturamento');
 
   const [combos, setCombos] = useState<FaturamentoCombosDto | null>(null);
   const [rows, setRows] = useState<NotaFiscalGerenciadorItemDto[]>([]);
+  const [impRows, setImpRows] = useState<ImpNotaFiscalResumoDto[]>([]);
+  const [filtroImportadas, setFiltroImportadas] = useState<FiltroImportadasNfe>('pendentes');
   const [loading, setLoading] = useState(false);
   const [processandoAcao, setProcessandoAcao] = useState(false);
 
@@ -99,7 +114,7 @@ export function FaturamentoPage() {
 
   // Filtros avançados (disparam busca na API)
   const [filtrosOpen, setFiltrosOpen] = useState(false);
-  const [filtroDataInicio, setFiltroDataInicio] = useState(getFirstDayMonthBr);
+  const [filtroDataInicio, setFiltroDataInicio] = useState(getTodayBr);
   const [filtroDataFim, setFiltroDataFim] = useState(getTodayBr);
   const [filtroDestinatario, setFiltroDestinatario] = useState('');
   const [filtroNumNota, setFiltroNumNota] = useState('');
@@ -107,7 +122,7 @@ export function FaturamentoPage() {
   const [filtroSituacao, setFiltroSituacao] = useState('');
 
   const [aplicados, setAplicados] = useState(() => ({
-    dataInicio: getFirstDayMonthBr(),
+    dataInicio: getTodayBr(),
     dataFim: getTodayBr(),
     destinatario: '',
     numNota: '',
@@ -130,13 +145,21 @@ export function FaturamentoPage() {
   const [inutilizarOpen, setInutilizarOpen] = useState(false);
   const [contingenciaOpen, setContingenciaOpen] = useState(false);
 
-  // Fila de Faturamento + Modais de Emissão
+  // Fila de Faturamento + Gerenciador B2B + Modais de Emissão
   const [filaOpen, setFilaOpen] = useState(false);
+  const [b2bOpen, setB2bOpen] = useState(false);
   const [validandoAcaoFaturamento, setValidandoAcaoFaturamento] = useState(false);
   const [filaRefreshTrigger, setFilaRefreshTrigger] = useState(0);
   const [vendaOsNum, setVendaOsNum] = useState<number | null>(null);
   const [diversaSolicNum, setDiversaSolicNum] = useState<number | null>(null);
+  const [diversaModo, setDiversaModo] = useState<'diversa' | 'importada'>('diversa');
   const [modoGrupoPisCofins, setModoGrupoPisCofins] = useState<string>('');
+  const [entradaDevolucaoNota, setEntradaDevolucaoNota] = useState<{ numNota: string; serNota: string } | null>(null);
+
+  // Modais Importadas (Q4)
+  const [importarTxtOpen, setImportarTxtOpen] = useState(false);
+  const [impDetalhe, setImpDetalhe] = useState<{ codigoImportacao: number; somenteLeitura: boolean } | null>(null);
+  const [impExcluir, setImpExcluir] = useState<ImpNotaFiscalResumoDto | null>(null);
 
   const carregarCombos = useCallback(async () => {
     try {
@@ -151,6 +174,16 @@ export function FaturamentoPage() {
   const carregarNotas = useCallback(async () => {
     setLoading(true);
     try {
+      if (aba === 'importadas') {
+        const dataImp = await listarNotasImportadas({
+          filtro: filtroImportadas,
+          dataInicio: toIsoDateFromBr(aplicados.dataInicio),
+          dataFim: toIsoDateFromBr(aplicados.dataFim),
+        });
+        setImpRows(dataImp);
+        return;
+      }
+
       let tipoDest: string | undefined;
       let codDest: number | undefined;
       if (aplicados.destinatario) {
@@ -177,7 +210,7 @@ export function FaturamentoPage() {
     } finally {
       setLoading(false);
     }
-  }, [aba, aplicados, showToast]);
+  }, [aba, aplicados, filtroImportadas, showToast]);
 
   useEffect(() => {
     if (permissaoStatus !== 'autorizado') return;
@@ -209,7 +242,7 @@ export function FaturamentoPage() {
   };
 
   const limparFiltros = () => {
-    const ini = getFirstDayMonthBr();
+    const ini = getTodayBr();
     const fim = getTodayBr();
     setFiltroDataInicio(ini);
     setFiltroDataFim(fim);
@@ -272,6 +305,24 @@ export function FaturamentoPage() {
       }
     });
   }, [rows, search, sortField, sortDirection]);
+
+  const sortedImpRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const filtradas = !q
+      ? impRows
+      : impRows.filter((r) => {
+          return (
+            String(r.codigoImportacao).includes(q) ||
+            r.nomeArquivo.toLowerCase().includes(q) ||
+            r.nomeDestinatario.toLowerCase().includes(q) ||
+            (r.cnpjDestinatario ?? '').toLowerCase().includes(q) ||
+            (r.numNotaFiscal ?? '').toLowerCase().includes(q)
+          );
+        });
+    return [...filtradas].sort((a, b) => b.codigoImportacao - a.codigoImportacao);
+  }, [impRows, search]);
+
+  const totalExibidas = aba === 'importadas' ? sortedImpRows.length : sortedRows.length;
 
   const executarConsultarSefaz = async (nota: NotaFiscalGerenciadorItemDto) => {
     setProcessandoAcao(true);
@@ -452,8 +503,8 @@ export function FaturamentoPage() {
       <section className="clientes-panel list-layout-panel">
         <div className="clientes-panel__top list-layout-panel__top">
           <div className="clientes-panel__summary">
-            <strong>Notas Fiscais</strong>
-            <span>{`${sortedRows.length} encontradas`}</span>
+            <strong>{aba === 'importadas' ? 'Notas Importadas (TXT)' : 'Notas Fiscais'}</strong>
+            <span>{`${totalExibidas} encontradas`}</span>
           </div>
 
           <div className="list-layout-controls clientes-panel__controls">
@@ -510,6 +561,16 @@ export function FaturamentoPage() {
 
             <button
               type="button"
+              className="secondary-button"
+              disabled={validandoAcaoFaturamento}
+              onClick={() => setB2bOpen(true)}
+            >
+              <IoSwapHorizontalOutline size={16} />
+              Gerenciador B2B
+            </button>
+
+            <button
+              type="button"
               className="primary-button"
               disabled={validandoAcaoFaturamento}
               onClick={() => void abrirFilaFaturamento()}
@@ -530,6 +591,15 @@ export function FaturamentoPage() {
               onClick={() => setAba('emitidas')}
             >
               Emitidas
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={aba === 'importadas'}
+              className={`contas-receber-tab${aba === 'importadas' ? ' contas-receber-tab--active' : ''}`}
+              onClick={() => setAba('importadas')}
+            >
+              Importadas
             </button>
             <button
               type="button"
@@ -560,7 +630,124 @@ export function FaturamentoPage() {
             </button>
           </div>
 
-          {loading ? (
+          {aba === 'importadas' ? (
+            <>
+              <div className="fat-importadas-bar">
+                <div className="fat-importadas-filter-group" role="group" aria-label="Filtro de notas importadas">
+                  <button
+                    type="button"
+                    className={`contas-receber-tab${filtroImportadas === 'pendentes' ? ' contas-receber-tab--active' : ''}`}
+                    onClick={() => setFiltroImportadas('pendentes')}
+                  >
+                    Somente Pendentes
+                  </button>
+                  <button
+                    type="button"
+                    className={`contas-receber-tab${filtroImportadas === 'emitidas' ? ' contas-receber-tab--active' : ''}`}
+                    onClick={() => setFiltroImportadas('emitidas')}
+                  >
+                    Emitidas no Período
+                  </button>
+                  <button
+                    type="button"
+                    className={`contas-receber-tab${filtroImportadas === 'todas' ? ' contas-receber-tab--active' : ''}`}
+                    onClick={() => setFiltroImportadas('todas')}
+                  >
+                    Todas
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  className="primary-button"
+                  disabled={validandoAcaoFaturamento}
+                  onClick={() => setImportarTxtOpen(true)}
+                >
+                  <IoCloudUploadOutline size={16} />
+                  Importar TXT
+                </button>
+              </div>
+
+              {loading ? (
+                <p className="module-empty">Carregando notas importadas...</p>
+              ) : sortedImpRows.length === 0 ? (
+                <p className="module-empty">Nenhuma nota importada encontrada para o filtro selecionado.</p>
+              ) : (
+                <DataList ariaLabel="Notas fiscais importadas via TXT">
+                  {sortedImpRows.map((row) => (
+                    <DataListItem
+                      key={row.codigoImportacao}
+                      code={
+                        row.pendente
+                          ? `#${row.codigoImportacao}`
+                          : `#${row.codigoImportacao} • NF ${row.numNotaFiscal}/${row.serNotaFiscal}`
+                      }
+                      title={row.nomeDestinatario || row.nomeDestinatarioTxt || 'Destinatário não identificado'}
+                      subtitle={`${row.nomeArquivo}${row.cnpjDestinatario ? ` • CNPJ ${row.cnpjDestinatario}` : ''}`}
+                      details={[
+                        { label: 'Importação', value: toBrDateFromIso(row.dataImportacao) || '-' },
+                        { label: 'Itens', value: String(row.qtdItens) },
+                        row.dataEmissao ? { label: 'Emissão TXT', value: toBrDateFromIso(row.dataEmissao) || '-' } : null,
+                      ]}
+                      status={<StatusBadge label={row.pendente ? 'Pendente' : 'Emitida'} />}
+                      aside={formatCurrencyBr(row.valorTotalNf)}
+                      onOpen={() =>
+                        setImpDetalhe({
+                          codigoImportacao: row.codigoImportacao,
+                          somenteLeitura: !row.pendente,
+                        })
+                      }
+                      actions={
+                        <>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            title={row.pendente ? 'Alterar / Vincular Importação' : 'Consultar Importação'}
+                            aria-label={row.pendente ? 'Alterar / Vincular Importação' : 'Consultar Importação'}
+                            onClick={() =>
+                              setImpDetalhe({
+                                codigoImportacao: row.codigoImportacao,
+                                somenteLeitura: !row.pendente,
+                              })
+                            }
+                          >
+                            {row.pendente ? <IoCreateOutline size={16} /> : <IoEyeOutline size={16} />}
+                          </button>
+                          {row.pendente && (
+                            <>
+                              <button
+                                type="button"
+                                className="icon-button"
+                                title="Emitir NF Entrada"
+                                aria-label="Emitir NF Entrada"
+                                disabled={validandoAcaoFaturamento}
+                                onClick={() => {
+                                  setDiversaModo('importada');
+                                  setDiversaSolicNum(row.codigoImportacao);
+                                }}
+                              >
+                                <IoCheckmarkCircleOutline size={16} />
+                              </button>
+                              <button
+                                type="button"
+                                className="icon-button icon-button--danger"
+                                title="Excluir Importação"
+                                aria-label="Excluir Importação"
+                                disabled={validandoAcaoFaturamento}
+                                onClick={() => setImpExcluir(row)}
+                              >
+                                <IoTrashOutline size={16} />
+                              </button>
+                            </>
+                          )}
+                        </>
+                      }
+                    />
+                  ))}
+                </DataList>
+              )}
+            </>
+          ) : loading ? (
             <p className="module-empty">Carregando notas fiscais...</p>
           ) : sortedRows.length === 0 ? (
             <p className="module-empty">Nenhuma nota fiscal encontrada para os filtros selecionados.</p>
@@ -629,16 +816,6 @@ export function FaturamentoPage() {
                           onClick={() => void abrirMaisAcoes(row)}
                         >
                           <IoEllipsisHorizontalOutline size={16} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-button icon-button--danger"
-                          title={row.situacaoNota === 9 ? 'Excluir NF-e cancelada' : 'Cancelar NF-e'}
-                          aria-label={row.situacaoNota === 9 ? 'Excluir NF-e cancelada' : 'Cancelar NF-e'}
-                          disabled={validandoAcaoFaturamento}
-                          onClick={() => void abrirCancelarNota(row)}
-                        >
-                          <IoTrashOutline size={16} />
                         </button>
                       </>
                     }
@@ -798,6 +975,40 @@ export function FaturamentoPage() {
                   <IoCreateOutline size={16} />
                   Alterar / Ver Dados
                 </button>
+                {notaMaisAcoes.entradaSaida !== 'E' &&
+                  notaMaisAcoes.tipoNotaFiscal !== 'S' &&
+                  notaMaisAcoes.situacaoNota !== 5 &&
+                  notaMaisAcoes.situacaoNota !== 8 && (
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      disabled={processandoAcao}
+                      onClick={() => {
+                        const target = notaMaisAcoes;
+                        setNotaMaisAcoes(null);
+                        setEntradaDevolucaoNota({
+                          numNota: target.numNotaFiscal,
+                          serNota: target.serNotaFiscal,
+                        });
+                      }}
+                    >
+                      <IoReturnUpBackOutline size={16} />
+                      Emitir NF Entrada
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  className="secondary-button fat-action-danger"
+                  disabled={processandoAcao}
+                  onClick={() => {
+                    const target = notaMaisAcoes;
+                    setNotaMaisAcoes(null);
+                    void abrirCancelarNota(target);
+                  }}
+                >
+                  <IoTrashOutline size={16} />
+                  {notaMaisAcoes.situacaoNota === 9 ? 'Excluir NF-e cancelada' : 'Cancelar NF-e'}
+                </button>
               </div>
             </div>
             <footer className="modal-card__footer">
@@ -876,7 +1087,10 @@ export function FaturamentoPage() {
         open={filaOpen}
         onClose={() => setFilaOpen(false)}
         onAbrirVendaOs={(numSep) => setVendaOsNum(numSep)}
-        onAbrirDiversa={(numSol) => setDiversaSolicNum(numSol)}
+        onAbrirDiversa={(numSol) => {
+          setDiversaModo('diversa');
+          setDiversaSolicNum(numSol);
+        }}
         refreshTrigger={filaRefreshTrigger}
       />
 
@@ -891,16 +1105,101 @@ export function FaturamentoPage() {
       <FaturamentoEmissaoDiversaModal
         open={diversaSolicNum !== null}
         numSolicitacao={diversaSolicNum}
+        modo={diversaModo}
         combos={combos}
         onClose={() => setDiversaSolicNum(null)}
         onEmitida={(numNf, serNf, _msg, info) => handleNotaEmitida(numNf, serNf, info)}
         modoGrupoPisCofins={modoGrupoPisCofins}
       />
 
+      <FaturamentoEmissaoEntradaModal
+        open={entradaDevolucaoNota !== null}
+        numNotaOrig={entradaDevolucaoNota?.numNota ?? null}
+        serNotaOrig={entradaDevolucaoNota?.serNota ?? null}
+        combos={combos}
+        onClose={() => setEntradaDevolucaoNota(null)}
+        onEmitida={(numNf, serNf, _msg, info) => {
+          setEntradaDevolucaoNota(null);
+          handleNotaEmitida(numNf, serNf, info);
+        }}
+      />
+
+      <FaturamentoImportarTxtModal
+        open={importarTxtOpen}
+        onClose={() => setImportarTxtOpen(false)}
+        onImportado={() => void carregarNotas()}
+      />
+
+      <FaturamentoImportadaDetalheModal
+        open={impDetalhe !== null}
+        codigoImportacao={impDetalhe?.codigoImportacao ?? null}
+        somenteLeitura={impDetalhe?.somenteLeitura ?? false}
+        combos={combos}
+        onClose={() => setImpDetalhe(null)}
+        onSalvo={() => void carregarNotas()}
+        onSolicitarEmissao={(codImp) => {
+          setDiversaModo('importada');
+          setDiversaSolicNum(codImp);
+        }}
+      />
+
+      {impExcluir && (
+        <section className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby={excluirImpTitleId}>
+          <article className="modal-card">
+            <header className="modal-card__header">
+              <h2 id={excluirImpTitleId}>{`Excluir Importação #${impExcluir.codigoImportacao}`}</h2>
+              <ModalHeaderActions onClose={() => setImpExcluir(null)} expandable={false} disabled={processandoAcao} />
+            </header>
+            <div className="module-form">
+              <p>
+                {`Deseja realmente excluir a nota fiscal importada "${impExcluir.nomeArquivo}"?`}
+              </p>
+            </div>
+            <footer className="modal-card__footer">
+              <button
+                type="button"
+                className="primary-button"
+                disabled={processandoAcao}
+                onClick={async () => {
+                  const target = impExcluir;
+                  setProcessandoAcao(true);
+                  try {
+                    const msg = await excluirImportada(target.codigoImportacao);
+                    showToast(msg, 'success');
+                    setImpExcluir(null);
+                    void carregarNotas();
+                  } catch (err: any) {
+                    showToast(err?.message || 'Erro ao excluir importação.', 'error');
+                  } finally {
+                    setProcessandoAcao(false);
+                  }
+                }}
+              >
+                <IoTrashOutline size={16} />
+                {processandoAcao ? 'Excluindo...' : 'Sim, excluir'}
+              </button>
+              <button
+                type="button"
+                className="secondary-button modal-card__close"
+                disabled={processandoAcao}
+                onClick={() => setImpExcluir(null)}
+              >
+                Cancelar
+              </button>
+            </footer>
+          </article>
+        </section>
+      )}
+
       <FaturamentoDanfeEscolhaModal
         open={notaDanfe !== null}
         nota={notaDanfe}
         onClose={() => setNotaDanfe(null)}
+      />
+
+      <FaturamentoB2BModal
+        open={b2bOpen}
+        onClose={() => setB2bOpen(false)}
       />
     </main>
   );

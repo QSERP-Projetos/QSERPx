@@ -24,6 +24,7 @@ import {
   listarSaldosTerceirosDisponiveis,
   obterProximoNumeroSerie,
   prepararEmissaoDiversa,
+  prepararEmissaoImportada,
   salvarParcelasFinalizar,
   salvarRascunhoDiversa,
   toBrDateFromIso,
@@ -46,6 +47,7 @@ import {
 interface Props {
   open: boolean;
   numSolicitacao: number | null;
+  modo?: 'diversa' | 'importada';
   combos: FaturamentoCombosDto | null;
   onClose: () => void;
   onEmitida: (
@@ -96,7 +98,7 @@ const TIPO_INTERMEDIO_OPTS = [
   { value: '3', label: '3 - Importação por encomenda' },
 ];
 
-export function FaturamentoEmissaoDiversaModal({ open, numSolicitacao, combos, onClose, onEmitida, modoGrupoPisCofins }: Props) {
+export function FaturamentoEmissaoDiversaModal({ open, numSolicitacao, modo = 'diversa', combos, onClose, onEmitida, modoGrupoPisCofins }: Props) {
   const { showToast } = useToast();
   const titleId = useId();
   const formId = useId();
@@ -203,7 +205,18 @@ export function FaturamentoEmissaoDiversaModal({ open, numSolicitacao, combos, o
     setRefSerNf('');
     reset();
 
-    void prepararEmissaoDiversa(numSolicitacao)
+    const carregarPrep = async (): Promise<EmissaoDiversaPrepDto> => {
+      if (modo === 'importada') {
+        const res = await prepararEmissaoImportada(numSolicitacao);
+        if (res.avisos.length > 0) {
+          showToast(res.avisos.join(' | '), 'info');
+        }
+        return res.dados;
+      }
+      return prepararEmissaoDiversa(numSolicitacao);
+    };
+
+    void carregarPrep()
       .then((d) => {
         if (!active) return;
         setPrep(d);
@@ -560,11 +573,14 @@ export function FaturamentoEmissaoDiversaModal({ open, numSolicitacao, combos, o
     setItens((prev) => prev.map((x, i) => (i === idx ? { ...x, ...patch } : x)));
   };
 
-  const titulo = prep?.isServico
-    ? `Nota Fiscal de Serviço - Solic. ${String(numSolicitacao).padStart(6, '0')}`
-    : prep?.entradaSaida === 'E'
-      ? `Nota Fiscal de Entrada - Solic. ${String(numSolicitacao).padStart(6, '0')}`
-      : `Nota Fiscal de Saída - Solic. ${String(numSolicitacao).padStart(6, '0')}`;
+  const titulo =
+    modo === 'importada'
+      ? `Nota Fiscal de Importação - Imp. #${String(numSolicitacao).padStart(6, '0')}`
+      : prep?.isServico
+        ? `Nota Fiscal de Serviço - Solic. ${String(numSolicitacao).padStart(6, '0')}`
+        : prep?.entradaSaida === 'E'
+          ? `Nota Fiscal de Entrada - Solic. ${String(numSolicitacao).padStart(6, '0')}`
+          : `Nota Fiscal de Saída - Solic. ${String(numSolicitacao).padStart(6, '0')}`;
 
   return (
     <section className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby={titleId}>

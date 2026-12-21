@@ -1108,8 +1108,10 @@ export async function gerarDanfeNotaAjustePdf(
 
 export const abrirBlobPdf = (pdfBlob: Blob) => {
   const blobUrl = URL.createObjectURL(pdfBlob);
-  const opened = window.open(blobUrl, '_blank', 'noopener,noreferrer');
-  if (!opened) {
+  const opened = window.open(blobUrl, '_blank');
+  if (opened) {
+    opened.opener = null;
+  } else {
     const a = document.createElement('a');
     a.href = blobUrl;
     a.target = '_blank';
