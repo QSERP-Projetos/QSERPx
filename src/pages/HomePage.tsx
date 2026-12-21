@@ -121,6 +121,7 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
     DOC001: ROUTES.fiscalNotaAjuste,
     DOC002: ROUTES.fiscalApuracaoReformaTributaria,
     DOC003: ROUTES.fiscalFaturamento,
+    DOC004: ROUTES.fiscalRecebimento,
     FIS001: ROUTES.fiscalAliquotasLote,
     MAN001: ROUTES.manutencaoOrdens,
   };
@@ -167,6 +168,7 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
       ? ROUTES.fiscalNotaAjuste
       : undefined) ||
     (normalizedTitle.includes('faturamento') ? ROUTES.fiscalFaturamento : undefined) ||
+    (normalizedTitle.includes('recebimento') ? ROUTES.fiscalRecebimento : undefined) ||
     (normalizedTitle.includes('apuracao') &&
     (normalizedTitle.includes('reforma') || normalizedTitle.includes('cbs') || normalizedTitle.includes('ibs'))
       ? ROUTES.fiscalApuracaoReformaTributaria

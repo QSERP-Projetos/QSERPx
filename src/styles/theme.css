@@ -3404,7 +3404,9 @@ select.module-input-error,
 
 .faturamento-page .fat-modal-body {
   flex: 1 1 auto;
+  min-width: 0;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   padding-right: 4px;
   overscroll-behavior: contain;
@@ -3821,33 +3823,44 @@ select.module-input-error,
   width: 100%;
 }
 
+.form-grid-5 {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px 10px;
+}
+
 .form-grid-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px 10px;
 }
 
+.form-grid-5 > *,
 .form-grid-4 > *,
 .form-grid-3 > *,
 .form-grid-2 > * {
   min-width: 0;
 }
 
+.form-grid-5 input,
 .form-grid-4 input,
 .form-grid-3 input,
 .form-grid-2 input {
   min-width: 0;
 }
 
+.grid-span-2,
 .form-grid-3__span2 {
   grid-column: span 2;
 }
 
 @media (max-width: 768px) {
+  .grid-span-2,
   .form-grid-3__span2 {
     grid-column: 1 / -1;
   }
 
+  .form-grid-5,
   .form-grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -4430,5 +4443,384 @@ select.module-input-error,
 
   .aliquotas-lote-page .aliq-lote-form__actions > * {
     flex: 1 1 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Recebimento / Faturamento (padronizacao de campos e modais auxiliares)
+   --------------------------------------------------------------------------- */
+.faturamento-page .fat-field {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.faturamento-page .fat-field > span,
+.faturamento-page .form-grid-5 label:not(.checkbox-inline) > span,
+.faturamento-page .form-grid-4 label:not(.checkbox-inline) > span,
+.faturamento-page .form-grid-3 label:not(.checkbox-inline) > span,
+.faturamento-page .form-grid-2 label:not(.checkbox-inline) > span {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.faturamento-page .form-grid-5 label:not(.checkbox-inline),
+.faturamento-page .form-grid-4 label:not(.checkbox-inline),
+.faturamento-page .form-grid-3 label:not(.checkbox-inline),
+.faturamento-page .form-grid-2 label:not(.checkbox-inline) {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.faturamento-page .clientes-cep-input {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.faturamento-page .module-form input:not([type='checkbox']):not([type='radio']):not([type='file']):not([hidden]):not(.data-list__search):not(.search-input),
+.faturamento-page .clientes-cep-input input:not([type='checkbox']):not([type='radio']),
+.faturamento-page .form-grid-5 input:not([type='checkbox']):not([type='radio']),
+.faturamento-page .form-grid-4 input:not([type='checkbox']):not([type='radio']),
+.faturamento-page .form-grid-4 select,
+.faturamento-page .form-grid-4 textarea,
+.faturamento-page .fat-field input:not([type='checkbox']):not([type='radio']),
+.faturamento-page .fat-field select,
+.faturamento-page .fat-field textarea,
+.faturamento-page .fat-modal-body textarea {
+  width: 100%;
+  min-height: var(--control-height);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-input-bg);
+  color: var(--color-text);
+  font: inherit;
+  padding: 0 12px;
+}
+
+.faturamento-page .module-form .date-picker__control input,
+.faturamento-page .module-form .time-picker__control input {
+  padding: 0 42px 0 12px;
+}
+
+.faturamento-page .fat-modal-body textarea {
+  min-height: 96px;
+  padding: 10px 12px;
+  line-height: 1.4;
+  resize: vertical;
+}
+
+.faturamento-page .module-form input:not([type='checkbox']):not([type='radio']):not([type='file']):not([hidden]):focus,
+.faturamento-page .clientes-cep-input input:focus,
+.faturamento-page .form-grid-5 input:focus,
+.faturamento-page .form-grid-4 input:focus,
+.faturamento-page .form-grid-4 select:focus,
+.faturamento-page .form-grid-4 textarea:focus,
+.faturamento-page .fat-field input:focus,
+.faturamento-page .fat-field select:focus,
+.faturamento-page .fat-field textarea:focus,
+.faturamento-page .fat-modal-body textarea:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  background-color: var(--color-input-bg-focus);
+  box-shadow: var(--focus-ring);
+}
+
+.faturamento-page .module-form td input:not([type='checkbox']):not([type='radio']),
+.faturamento-page .module-form .data-list__aside input:not([type='checkbox']):not([type='radio']),
+.faturamento-page .module-form .fat-cell-input {
+  width: auto;
+  min-width: 92px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border-radius: var(--radius-xs);
+}
+
+.faturamento-page .module-form td input:not([type='checkbox']):not([type='radio']) {
+  width: 100%;
+}
+
+.faturamento-page .rec-inline-checks {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  min-height: var(--control-height);
+  flex-wrap: wrap;
+}
+
+.faturamento-page .checkbox-inline,
+.faturamento-page label.checkbox-inline {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  min-width: 0;
+}
+
+.faturamento-page label.checkbox-inline > span {
+  font-size: 0.84rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.faturamento-page .checkbox-inline input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  flex: none;
+}
+
+.faturamento-page .rec-tipo-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.faturamento-page .rec-tipo-list > button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  height: auto;
+  min-height: var(--control-height);
+  padding: 10px 14px;
+}
+
+.faturamento-page .clientes-cep-input > .secondary-button,
+.faturamento-page .clientes-cep-input > .primary-button {
+  flex: none;
+  min-width: 96px;
+}
+
+.faturamento-page .rec-section-box {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-soft, var(--color-border));
+  background: color-mix(in srgb, var(--color-surface) 92%, var(--color-text) 3%);
+}
+
+.faturamento-page .rec-section-box__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.faturamento-page .rec-section-box__title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.faturamento-page .rec-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.faturamento-page .rec-itens-list .data-list__row {
+  flex-wrap: wrap;
+}
+
+.faturamento-page .rec-itens-list .data-list__actions {
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  padding: 0 6px 10px;
+}
+
+.faturamento-page .rec-item-cfop-select {
+  width: 108px;
+}
+
+.faturamento-page .rec-item-cfop-select .searchable-select__control {
+  min-height: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: var(--radius-xs);
+  font-size: 0.8rem;
+}
+
+.faturamento-page .rec-retencoes-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.faturamento-page .rec-retencoes-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr) 110px minmax(0, 1fr);
+  gap: 8px 10px;
+  align-items: center;
+}
+
+.faturamento-page .rec-retencoes-row--head {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.faturamento-page .rec-retencoes-label {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+@media (max-width: 640px) {
+  .faturamento-page .rec-retencoes-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+/* ============================================================================
+ * Toast wrap & Modal personalizado de validação / aviso importante
+ * ========================================================================== */
+.toast-message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.qs-alert-backdrop {
+  z-index: 21000;
+}
+
+.qs-alert-card {
+  width: min(520px, calc(100vw - 24px));
+}
+
+.qs-alert-header-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.qs-alert-icon {
+  flex: none;
+}
+
+.qs-alert-icon--error {
+  color: var(--status-danger, #e74c3c);
+}
+
+.qs-alert-icon--warning {
+  color: var(--status-warning, #f59e0b);
+}
+
+.qs-alert-icon--info {
+  color: var(--status-info, #3498db);
+}
+
+.qs-alert-icon--success {
+  color: var(--status-success, #2ecc71);
+}
+
+.qs-alert-body {
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.qs-alert-message {
+  margin: 0;
+  color: var(--color-text);
+  font-size: 0.94rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.modal-card.print-choice-modal {
+  width: min(760px, calc(100vw - 24px));
+}
+
+.print-choice-modal__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+}
+
+.print-choice-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.print-choice-modal__field > span,
+.print-choice-modal__body label:not(.checkbox-inline) > span {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.print-choice-modal__body label:not(.checkbox-inline) {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+}
+
+.print-choice-modal__body .checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  font-size: 0.85rem;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.print-choice-modal .searchable-select,
+.print-choice-modal .searchable-select__control {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.print-choice-modal .searchable-select__value {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.print-choice-modal .modal-card__footer {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .print-choice-modal .modal-card__footer {
+    flex-wrap: wrap;
   }
 }

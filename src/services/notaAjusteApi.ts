@@ -635,15 +635,15 @@ export const aplicarRateioMultaJuros = (
       ncm: !item.ncm && subtipo?.permiteNcmGenerico00 ? '00' : item.ncm,
       ...(config.sobrescreverTributos
         ? {
-            cstIbsCbs: config.cstIbsCbs ?? item.cstIbsCbs,
-            classTribIbsCbs: config.classTribIbsCbs ?? item.classTribIbsCbs,
-            aliquotaIbsUf: config.aliquotaIbsUf ?? item.aliquotaIbsUf,
-            aliquotaIbsMun: config.aliquotaIbsMun ?? item.aliquotaIbsMun,
-            aliquotaCbs: config.aliquotaCbs ?? item.aliquotaCbs,
-            reducaoAliqUf: config.reducaoAliqUf ?? item.reducaoAliqUf,
-            reducaoAliqMun: config.reducaoAliqMun ?? item.reducaoAliqMun,
-            reducaoCbs: config.reducaoCbs ?? item.reducaoCbs,
-          }
+          cstIbsCbs: config.cstIbsCbs ?? item.cstIbsCbs,
+          classTribIbsCbs: config.classTribIbsCbs ?? item.classTribIbsCbs,
+          aliquotaIbsUf: config.aliquotaIbsUf ?? item.aliquotaIbsUf,
+          aliquotaIbsMun: config.aliquotaIbsMun ?? item.aliquotaIbsMun,
+          aliquotaCbs: config.aliquotaCbs ?? item.aliquotaCbs,
+          reducaoAliqUf: config.reducaoAliqUf ?? item.reducaoAliqUf,
+          reducaoAliqMun: config.reducaoAliqMun ?? item.reducaoAliqMun,
+          reducaoCbs: config.reducaoCbs ?? item.reducaoCbs,
+        }
         : {}),
     };
 
@@ -1108,18 +1108,13 @@ export async function gerarDanfeNotaAjustePdf(
 
 export const abrirBlobPdf = (pdfBlob: Blob) => {
   const blobUrl = URL.createObjectURL(pdfBlob);
-  const opened = window.open(blobUrl, '_blank');
-  if (opened) {
-    opened.opener = null;
-  } else {
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  }
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
 };
 

@@ -43,6 +43,7 @@ type ParametrosNfePutPayload = {
   Codigo_Empresa: number;
   Tipo_Gerenciador_NFe: number | null;
   Versao_NFe: string;
+  Tipo_Apuracao: number | null;
   Qtd_Vias_Danfe: number | null;
   Tipo_Danfe: number;
   Diretorio_NFE: string;
@@ -75,6 +76,14 @@ const gerenciadorOptions: SearchableSelectOption[] = [
 const versaoXmlOptions: SearchableSelectOption[] = [
   { value: '4.00', label: '4.00' },
   { value: '5.00', label: '5.00' },
+];
+
+const tipoApuracaoOptions: SearchableSelectOption[] = [
+  { value: '0', label: 'Padrão (Omitir tag — Regime Normal / Simples DAS / MEI)' },
+  { value: '1', label: '1 - Simples Nacional com opção pelo regime regular' },
+  { value: '2', label: '2 - Regime Normal com opção pendente pelo Simples (sem regime regular)' },
+  { value: '3', label: '3 - Regime Normal com opção pendente pelo Simples excesso (sem regime regular)' },
+  { value: '4', label: '4 - Regime Normal com opção pendente pelo Simples (com regime regular)' },
 ];
 
 const tipoImpressaoOptions: SearchableSelectOption[] = [
@@ -188,6 +197,7 @@ export function ParametrosGeraisPage() {
   // NF-e — topo
   const [gerenciador, setGerenciador] = useState('QSApi');
   const [versaoXml, setVersaoXml] = useState('5.00');
+  const [tipoApuracao, setTipoApuracao] = useState('0');
 
   // NF-e — DANFE
   const [qtdViasDanfe, setQtdViasDanfe] = useState('1');
@@ -336,6 +346,7 @@ export function ParametrosGeraisPage() {
 
       setGerenciador(toGerenciador(pickValue(payload, ['tipo_Gerenciador_NFe', 'Tipo_Gerenciador_NFe'])));
       setVersaoXml(toText(pickValue(payload, ['versao_NFe', 'Versao_NFe']), '5.00'));
+      setTipoApuracao(toNumberText(pickValue(payload, ['tipo_Apuracao', 'Tipo_Apuracao']), '0'));
       setQtdViasDanfe(toNumberText(pickValue(payload, ['qtd_Vias_Danfe', 'Qtd_Vias_Danfe']), '1'));
       setTipoImpressaoDanfe(toNumberText(pickValue(payload, ['tipo_Danfe', 'Tipo_Danfe']), '6'));
 
@@ -584,6 +595,7 @@ export function ParametrosGeraisPage() {
       Codigo_Empresa: Number(codigoEmpresa),
       Tipo_Gerenciador_NFe: gerenciador === 'QS NFe' ? 2 : 3,
       Versao_NFe: versaoXml,
+      Tipo_Apuracao: toNumberOrNull(tipoApuracao) || null,
       Qtd_Vias_Danfe: toNumberOrNull(qtdViasDanfe),
       Tipo_Danfe: Number(tipoImpressaoDanfe) || 0,
       Diretorio_NFE: fatDirNfe,
@@ -654,6 +666,7 @@ export function ParametrosGeraisPage() {
     recUsuario,
     showToast,
     tipoImpressaoDanfe,
+    tipoApuracao,
     ultimoNsu,
     versaoXml,
   ]);
@@ -872,6 +885,17 @@ export function ParametrosGeraisPage() {
                       onChange={setVersaoXml}
                       enableSearch={false}
                       ariaLabel="Versão XML"
+                      disabled={isFormLocked}
+                    />
+                  </div>
+                  <div className="nfe-params-field">
+                    <span>Tipo de Apuração IBS/CBS</span>
+                    <SearchableSelect
+                      options={tipoApuracaoOptions}
+                      value={tipoApuracao}
+                      onChange={setTipoApuracao}
+                      enableSearch={false}
+                      ariaLabel="Tipo de Apuração IBS/CBS"
                       disabled={isFormLocked}
                     />
                   </div>

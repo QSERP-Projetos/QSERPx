@@ -20,6 +20,7 @@ import { ApontamentoMaoObraPage } from '../features/servico/pages/ApontamentoMao
 import { NotaFiscalServicoPage } from '../features/servico/pages/NotaFiscalServicoPage';
 import { NotaFiscalAjustePage } from '../features/fiscal/pages/NotaFiscalAjustePage';
 import { FaturamentoPage } from '../features/fiscal/pages/FaturamentoPage';
+import { RecebimentoPage } from '../features/fiscal/pages/RecebimentoPage';
 import { ApuracaoReformaTributariaPage } from '../features/fiscal/pages/ApuracaoReformaTributariaPage';
 import { AtualizarAliquotasLotePage } from '../features/fiscal/pages/AtualizarAliquotasLotePage';
 import { PedidoCompraLiberacaoPage } from '../features/compras/pages/PedidoCompraLiberacaoPage';
@@ -37,6 +38,7 @@ import { FichaInspecaoRecebimentoPage } from '../features/qualidade/pages/FichaI
 import { ContasReceberPage } from '../features/financeiro/pages/ContasReceberPage';
 import { QsAtualizaPage } from '../features/qs-atualiza/pages/QsAtualizaPage';
 import { VersoesPage } from '../features/qs-atualiza/pages/VersoesPage';
+import { ImpressorasPage } from '../features/configuracoes/pages/ImpressorasPage';
 import { AppShellLayout } from '../layouts/AppShellLayout';
 
 const DashboardFinanceiroPage = lazy(() =>
@@ -122,6 +124,7 @@ export function AppRouter() {
           <Route path={ROUTES.servicoNotaFiscal} element={<NotaFiscalServicoPage />} />
           <Route path={ROUTES.fiscalNotaAjuste} element={<NotaFiscalAjustePage />} />
           <Route path={ROUTES.fiscalFaturamento} element={<FaturamentoPage />} />
+          <Route path={ROUTES.fiscalRecebimento} element={<RecebimentoPage />} />
           <Route path={ROUTES.fiscalApuracaoReformaTributaria} element={<ApuracaoReformaTributariaPage />} />
           <Route path={ROUTES.fiscalAliquotasLote} element={<AtualizarAliquotasLotePage />} />
           <Route path={ROUTES.comprasPedidoLiberacao} element={<PedidoCompraLiberacaoPage />} />
@@ -140,6 +143,7 @@ export function AppRouter() {
           <Route path={ROUTES.financeiroContasReceber} element={<ContasReceberPage />} />
           <Route path={ROUTES.qsAtualiza} element={<QsAtualizaPage />} />
           <Route path={ROUTES.qsAtualizaVersoes} element={<VersoesPage />} />
+          <Route path={ROUTES.impressoras} element={<ImpressorasPage />} />
         </Route>
       </Route>
 

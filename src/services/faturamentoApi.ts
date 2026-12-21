@@ -895,18 +895,13 @@ export const getNowHm = (): string => {
 
 export const abrirBlobPdf = (pdfBlob: Blob) => {
   const blobUrl = URL.createObjectURL(pdfBlob);
-  const opened = window.open(blobUrl, '_blank');
-  if (opened) {
-    opened.opener = null;
-  } else {
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  }
+  const a = document.createElement('a');
+  a.href = blobUrl;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
   window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
 };
 

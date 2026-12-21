@@ -2617,8 +2617,10 @@ select {
   z-index: 10150;
 }
 
-.searchable-select .search-input {
+.searchable-select .search-input,
+.searchable-select__popover .search-input {
   display: block;
+  box-sizing: border-box;
   min-width: 0;
   width: 100%;
   max-width: 100%;
