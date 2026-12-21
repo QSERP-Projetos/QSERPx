@@ -5,7 +5,9 @@ import {
   IoCheckmarkOutline,
   IoKeyOutline,
   IoSendOutline,
+  IoSyncOutline,
   IoTrashOutline,
+  IoWarningOutline,
 } from 'react-icons/io5';
 import { ModalHeaderActions } from '../../../components/ModalHeaderActions';
 import { SearchableSelect } from '../../../components/SearchableSelect';
@@ -13,10 +15,12 @@ import { useToast } from '../../../contexts/ToastContext';
 import { REQUIRED_FIELDS_MESSAGE, useRequiredFields } from '../../../hooks/useRequiredFields';
 import {
   salvarXmlNotaFiscal,
+  sincronizarXmlNotaFiscal,
   transmitirXmlProntoNotaFiscal,
   type NotaFiscalGerenciadorItemDto,
 } from '../../../services/faturamentoApi';
 import {
+  cstPermiteGIbsCbs,
   parseNFeXml,
   recalcularChaveNFe,
   recalcularTotaisNFe,
@@ -235,6 +239,7 @@ export function FaturamentoXmlEditorModal({
   const { showToast } = useToast();
   const obrig = useRequiredFields();
   const titleId = useId();
+  const confirmTransmitTitleId = useId();
   const formId = useId();
   const [aba, setAba] = useState<XmlEditorTab>('ide');
   const [itemIdx, setItemIdx] = useState(0);
@@ -243,10 +248,13 @@ export function FaturamentoXmlEditorModal({
   const [parseErro, setParseErro] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [transmitindo, setTransmitindo] = useState(false);
+  const [sincronizando, setSincronizando] = useState(false);
+  const [confirmTransmitOpen, setConfirmTransmitOpen] = useState(false);
 
   useEffect(() => {
     if (!open || !xmlInicial) return;
     obrig.reset();
+    setConfirmTransmitOpen(false);
     setAba('ide');
     setItemIdx(0);
     setItemSubTab('prod');
@@ -263,11 +271,17 @@ export function FaturamentoXmlEditorModal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !salvando && !transmitindo) onClose();
+      if (e.key === 'Escape' && !salvando && !transmitindo && !sincronizando) {
+        if (confirmTransmitOpen) {
+          setConfirmTransmitOpen(false);
+        } else {
+          onClose();
+        }
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, salvando, transmitindo, onClose]);
+  }, [open, salvando, transmitindo, sincronizando, confirmTransmitOpen, onClose]);
 
   const xmlPreview = useMemo(() => {
     if (!model || aba !== 'preview') return '';
@@ -280,7 +294,13 @@ export function FaturamentoXmlEditorModal({
 
   if (!open || !nota) return null;
 
-  const ocupado = salvando || transmitindo;
+  const ocupado = salvando || transmitindo || sincronizando;
+  const bloqueadaEdicao = Boolean(
+    nota.autorizada ||
+      nota.situacaoNota === 1 ||
+      nota.situacaoNota === 9 ||
+      (nota.autorizacaoNfe && nota.autorizacaoNfe.trim().length > 0),
+  );
   const itemAtual: NFeDetModel | null = model && model.det[itemIdx] ? model.det[itemIdx] : null;
 
   const updateItem = (updater: (item: NFeDetModel) => NFeDetModel) => {
@@ -333,7 +353,7 @@ export function FaturamentoXmlEditorModal({
 
   const handleSalvar = async (e?: FormEvent): Promise<string | null> => {
     e?.preventDefault();
-    if (!model) return null;
+    if (!model || bloqueadaEdicao) return null;
     if (!validarObrigatorios(model)) return null;
 
     setSalvando(true);
@@ -355,7 +375,37 @@ export function FaturamentoXmlEditorModal({
     }
   };
 
+  const handleAtualizarNotaFiscal = async () => {
+    if (!model || bloqueadaEdicao) return;
+    if (!validarObrigatorios(model)) return;
+
+    setSincronizando(true);
+    try {
+      const xmlFinal = serializeNFeModelToXml(model);
+      const res = await sincronizarXmlNotaFiscal(nota.numNotaFiscal, nota.serNotaFiscal, xmlFinal);
+      if (res.schemaErro) {
+        showToast(`${res.mensagem || 'Nota fiscal sincronizada.'} Aviso de schema: ${res.schemaErro}`, 'info', 6000);
+      } else if (res.alertas && res.alertas.length > 0) {
+        showToast(`${res.mensagem} ${res.alertas.join(' ')}`, 'info', 6500);
+      } else {
+        showToast(res.mensagem || 'Nota fiscal atualizada a partir do XML.', 'success');
+      }
+      onSaved(xmlFinal);
+    } catch (err: any) {
+      showToast(err?.message || 'Erro ao atualizar nota fiscal a partir do XML.', 'error');
+    } finally {
+      setSincronizando(false);
+    }
+  };
+
+  const handleSolicitarSalvarETransmitir = () => {
+    if (!model || bloqueadaEdicao || ocupado) return;
+    if (!validarObrigatorios(model)) return;
+    setConfirmTransmitOpen(true);
+  };
+
   const handleSalvarETransmitir = async () => {
+    setConfirmTransmitOpen(false);
     if (!model) return;
     const xmlFinal = await handleSalvar();
     if (!xmlFinal) return;
@@ -377,6 +427,7 @@ export function FaturamentoXmlEditorModal({
   };
 
   return (
+    <>
     <section className="modal-backdrop modal-backdrop--nested" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <article className="modal-card modal-card--wide">
         <header className="modal-card__header">
@@ -1452,86 +1503,94 @@ export function FaturamentoXmlEditorModal({
                                       }))
                                     }
                                   />
-                                  <XmlField
-                                    label="Base IBS/CBS (vBC)"
-                                    value={itemAtual.imposto.IBSCBS.vBC}
-                                    onChange={(v) =>
-                                      updateItem((it) => ({
-                                        ...it,
-                                        imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, vBC: v } },
-                                      }))
-                                    }
-                                  />
-                                  <XmlField
-                                    label="Alíq. IBS UF (pIBSUF)"
-                                    value={itemAtual.imposto.IBSCBS.pIBSUF}
-                                    onChange={(v) =>
-                                      updateItem((it) => ({
-                                        ...it,
-                                        imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, pIBSUF: v } },
-                                      }))
-                                    }
-                                  />
-                                  <XmlField
-                                    label="Valor IBS UF (vIBSUF)"
-                                    value={itemAtual.imposto.IBSCBS.vIBSUF}
-                                    onChange={(v) =>
-                                      updateItem((it) => ({
-                                        ...it,
-                                        imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, vIBSUF: v } },
-                                      }))
-                                    }
-                                  />
-                                  <XmlField
-                                    label="Alíq. IBS Mun. (pIBSMun)"
-                                    value={itemAtual.imposto.IBSCBS.pIBSMun}
-                                    onChange={(v) =>
-                                      updateItem((it) => ({
-                                        ...it,
-                                        imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, pIBSMun: v } },
-                                      }))
-                                    }
-                                  />
-                                  <XmlField
-                                    label="Valor IBS Mun. (vIBSMun)"
-                                    value={itemAtual.imposto.IBSCBS.vIBSMun}
-                                    onChange={(v) =>
-                                      updateItem((it) => ({
-                                        ...it,
-                                        imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, vIBSMun: v } },
-                                      }))
-                                    }
-                                  />
-                                  <XmlField
-                                    label="Total IBS Item (vIBS)"
-                                    value={itemAtual.imposto.IBSCBS.vIBS}
-                                    onChange={(v) =>
-                                      updateItem((it) => ({
-                                        ...it,
-                                        imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, vIBS: v } },
-                                      }))
-                                    }
-                                  />
-                                  <XmlField
-                                    label="Alíquota CBS (pCBS)"
-                                    value={itemAtual.imposto.IBSCBS.pCBS}
-                                    onChange={(v) =>
-                                      updateItem((it) => ({
-                                        ...it,
-                                        imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, pCBS: v } },
-                                      }))
-                                    }
-                                  />
-                                  <XmlField
-                                    label="Valor CBS (vCBS)"
-                                    value={itemAtual.imposto.IBSCBS.vCBS}
-                                    onChange={(v) =>
-                                      updateItem((it) => ({
-                                        ...it,
-                                        imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, vCBS: v } },
-                                      }))
-                                    }
-                                  />
+                                  {cstPermiteGIbsCbs(itemAtual.imposto.IBSCBS.CST) ? (
+                                    <>
+                                      <XmlField
+                                        label="Base IBS/CBS (vBC)"
+                                        value={itemAtual.imposto.IBSCBS.vBC}
+                                        onChange={(v) =>
+                                          updateItem((it) => ({
+                                            ...it,
+                                            imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, vBC: v } },
+                                          }))
+                                        }
+                                      />
+                                      <XmlField
+                                        label="Alíq. IBS UF (pIBSUF)"
+                                        value={itemAtual.imposto.IBSCBS.pIBSUF}
+                                        onChange={(v) =>
+                                          updateItem((it) => ({
+                                            ...it,
+                                            imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, pIBSUF: v } },
+                                          }))
+                                        }
+                                      />
+                                      <XmlField
+                                        label="Valor IBS UF (vIBSUF)"
+                                        value={itemAtual.imposto.IBSCBS.vIBSUF}
+                                        onChange={(v) =>
+                                          updateItem((it) => ({
+                                            ...it,
+                                            imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, vIBSUF: v } },
+                                          }))
+                                        }
+                                      />
+                                      <XmlField
+                                        label="Alíq. IBS Mun. (pIBSMun)"
+                                        value={itemAtual.imposto.IBSCBS.pIBSMun}
+                                        onChange={(v) =>
+                                          updateItem((it) => ({
+                                            ...it,
+                                            imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, pIBSMun: v } },
+                                          }))
+                                        }
+                                      />
+                                      <XmlField
+                                        label="Valor IBS Mun. (vIBSMun)"
+                                        value={itemAtual.imposto.IBSCBS.vIBSMun}
+                                        onChange={(v) =>
+                                          updateItem((it) => ({
+                                            ...it,
+                                            imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, vIBSMun: v } },
+                                          }))
+                                        }
+                                      />
+                                      <XmlField
+                                        label="Total IBS Item (vIBS)"
+                                        value={itemAtual.imposto.IBSCBS.vIBS}
+                                        onChange={(v) =>
+                                          updateItem((it) => ({
+                                            ...it,
+                                            imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, vIBS: v } },
+                                          }))
+                                        }
+                                      />
+                                      <XmlField
+                                        label="Alíquota CBS (pCBS)"
+                                        value={itemAtual.imposto.IBSCBS.pCBS}
+                                        onChange={(v) =>
+                                          updateItem((it) => ({
+                                            ...it,
+                                            imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, pCBS: v } },
+                                          }))
+                                        }
+                                      />
+                                      <XmlField
+                                        label="Valor CBS (vCBS)"
+                                        value={itemAtual.imposto.IBSCBS.vCBS}
+                                        onChange={(v) =>
+                                          updateItem((it) => ({
+                                            ...it,
+                                            imposto: { ...it.imposto, IBSCBS: { ...it.imposto.IBSCBS, vCBS: v } },
+                                          }))
+                                        }
+                                      />
+                                    </>
+                                  ) : (
+                                    <div className="field-span-3" style={{ fontSize: 12, color: 'var(--text-muted, #64748b)' }}>
+                                      Para o CST {itemAtual.imposto.IBSCBS.CST}, o grupo &lt;gIBSCBS&gt; é omitido no XML (envia apenas CST e cClassTrib).
+                                    </div>
+                                  )}
                                 </>
                               )}
                             </div>
@@ -2145,8 +2204,9 @@ export function FaturamentoXmlEditorModal({
               <button
                 type="button"
                 className="primary-button"
-                disabled={ocupado}
-                onClick={() => void handleSalvarETransmitir()}
+                disabled={ocupado || bloqueadaEdicao}
+                title={bloqueadaEdicao ? 'Nota fiscal autorizada ou cancelada não pode ser alterada.' : undefined}
+                onClick={handleSolicitarSalvarETransmitir}
               >
                 <IoSendOutline size={16} />
                 {transmitindo ? 'Transmitindo...' : 'Salvar e Transmitir (SEFAZ)'}
@@ -2155,7 +2215,8 @@ export function FaturamentoXmlEditorModal({
                 type="submit"
                 form={formId}
                 className="secondary-button"
-                disabled={ocupado}
+                disabled={ocupado || bloqueadaEdicao}
+                title={bloqueadaEdicao ? 'Nota fiscal autorizada ou cancelada não pode ser alterada.' : undefined}
               >
                 <IoCheckmarkOutline size={16} />
                 {salvando ? 'Salvando...' : 'Salvar XML'}
@@ -2163,7 +2224,21 @@ export function FaturamentoXmlEditorModal({
               <button
                 type="button"
                 className="secondary-button"
-                disabled={ocupado}
+                disabled={ocupado || bloqueadaEdicao}
+                title={
+                  bloqueadaEdicao
+                    ? 'Nota fiscal autorizada ou cancelada não pode ser alterada.'
+                    : 'Grava o XML e sincroniza os valores editados para as tabelas da Nota Fiscal no banco'
+                }
+                onClick={() => void handleAtualizarNotaFiscal()}
+              >
+                <IoSyncOutline size={16} />
+                {sincronizando ? 'Atualizando...' : 'Atualizar Nota Fiscal'}
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                disabled={ocupado || bloqueadaEdicao}
                 onClick={handleRecalcularTotais}
               >
                 <IoCalculatorOutline size={16} />
@@ -2177,5 +2252,56 @@ export function FaturamentoXmlEditorModal({
         </footer>
       </article>
     </section>
+
+    {confirmTransmitOpen && (
+      <section
+        className="modal-backdrop modal-backdrop--nested"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={confirmTransmitTitleId}
+      >
+        <article className="modal-card" style={{ maxWidth: 500 }}>
+          <header className="modal-card__header">
+            <h2 id={confirmTransmitTitleId}>{`Confirmar transmissão - NF ${nota.numNotaFiscal}/${nota.serNotaFiscal}`}</h2>
+            <ModalHeaderActions
+              onClose={() => setConfirmTransmitOpen(false)}
+              expandable={false}
+              disabled={ocupado}
+            />
+          </header>
+
+          <div className="module-form fat-modal-body">
+            <div className="fat-danger-box" role="alert">
+              <IoWarningOutline size={18} />
+              <span>
+                Você já realizou a atualização da nota fiscal (botão &quot;Atualizar Nota Fiscal&quot;)? Após a
+                autorização na SEFAZ, não será mais possível alterar ou sincronizar os dados da nota fiscal no sistema.
+              </span>
+            </div>
+          </div>
+
+          <footer className="modal-card__footer" style={{ flexWrap: 'nowrap' }}>
+            <button
+              type="button"
+              className="primary-button"
+              onClick={() => void handleSalvarETransmitir()}
+              disabled={ocupado}
+            >
+              <IoSendOutline size={16} />
+              Sim, transmitir
+            </button>
+            <button
+              type="button"
+              className="secondary-button modal-card__close"
+              onClick={() => setConfirmTransmitOpen(false)}
+              disabled={ocupado}
+            >
+              Não, voltar
+            </button>
+          </footer>
+        </article>
+      </section>
+    )}
+    </>
   );
 }

@@ -37,6 +37,12 @@ type NotaFiscal = {
   [key: string]: any;
 };
 
+type ObterNotasFiscaisResponse = {
+  modoGrupoPisCofins?: string | null;
+  notasFiscais?: NotaFiscal[];
+  [key: string]: any;
+}
+
 type NovaNotaFiscalForm = {
   tipo: string;
   serie: string;
@@ -156,6 +162,7 @@ const makeFormNova = (): NovaNotaFiscalForm => ({
 
 const getRows = (payload: any): any[] => {
   if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.notasFiscais)) return payload.notasFiscais;
   if (Array.isArray(payload?.data)) return payload.data;
   if (Array.isArray(payload?.content)) return payload.content;
   if (Array.isArray(payload?.items)) return payload.items;
@@ -359,12 +366,14 @@ type NovaNotaFiscalModalProps = {
   servicosOptions: { value: string; label: string }[];
   seriesRaw: { serie_NF: string; tipo_Nota: string; ultima_NF: number }[];
   seriesOptions: { value: string; label: string }[];
+  modoGrupoPisCofins?: string | null;
 };
 
 const NovaNotaFiscalModal = memo(function NovaNotaFiscalModal({
   open, onClose, onSuccess, carregandoListas,
   condPagtoOptions,
-  servicosRaw, servicosOptions, seriesRaw, seriesOptions,
+  servicosRaw, servicosOptions, seriesRaw, seriesOptions, modoGrupoPisCofins,
+
 }: NovaNotaFiscalModalProps) {
   const { showToast } = useToast();
   const [formNova, setFormNova] = useState<NovaNotaFiscalForm>(makeFormNova);
@@ -971,14 +980,14 @@ const NovaNotaFiscalModal = memo(function NovaNotaFiscalModal({
                   <div className="nfs-nova-pis-col">
                     <div className="nfs-nova-value-row"><span>IRRF</span><input value={formNova.irrf} onChange={(e) => handleFieldNova('irrf', e.target.value)} placeholder="0,00" /></div>
                     <div className="nfs-nova-value-row"><span>ISS</span><input value={formNova.iss} onChange={(e) => handleFieldNova('iss', e.target.value)} placeholder="0,00" /></div>
-                    <div className="nfs-nova-value-row"><span>PIS</span><input value={formNova.pis} onChange={(e) => handleFieldNova('pis', e.target.value)} placeholder="0,00" /></div>
-                    <div className="nfs-nova-value-row"><span>Cofins</span><input value={formNova.cofins} onChange={(e) => handleFieldNova('cofins', e.target.value)} placeholder="0,00" /></div>
+                    <div className="nfs-nova-value-row"><span>PIS</span><input value={formNova.pis} onChange={(e) => handleFieldNova('pis', e.target.value)} placeholder="0,00" disabled={modoGrupoPisCofins !== "Gera"} /></div>                  
+                    <div className="nfs-nova-value-row"><span>Cofins</span><input value={formNova.cofins} onChange={(e) => handleFieldNova('cofins', e.target.value)} placeholder="0,00" disabled={modoGrupoPisCofins !== "Gera"} /></div>  
                     <div className="nfs-nova-value-row"><span>CSLL</span><input value={formNova.csll} onChange={(e) => handleFieldNova('csll', e.target.value)} placeholder="0,00" /></div>
                   </div>
                   <div className="nfs-nova-pis-col">
-                    <div className="nfs-nova-pis-col__title">Tributos Retidos</div>
-                    <div className="nfs-nova-value-row"><span>PIS</span><input value={formNova.pisRetido} onChange={(e) => handleFieldNova('pisRetido', e.target.value)} placeholder="0,00" disabled={isNfServico} /></div>
-                    <div className="nfs-nova-value-row"><span>Cofins</span><input value={formNova.cofinsRetido} onChange={(e) => handleFieldNova('cofinsRetido', e.target.value)} placeholder="0,00" disabled={isNfServico} /></div>
+                    <div className="nfs-nova-pis-col__title">Tributos Retidos</div>               
+                    <div className="nfs-nova-value-row"><span>PIS</span><input value={formNova.pisRetido} onChange={(e) => handleFieldNova('pisRetido', e.target.value)} placeholder="0,00" disabled={isNfServico || modoGrupoPisCofins !== "Gera"} /></div>             
+                    <div className="nfs-nova-value-row"><span>Cofins</span><input value={formNova.cofinsRetido} onChange={(e) => handleFieldNova('cofinsRetido', e.target.value)} placeholder="0,00" disabled={isNfServico || modoGrupoPisCofins !== "Gera"} /></div>
                     <div className="nfs-nova-value-row"><span>CSLL</span><input value={formNova.csllRetido} onChange={(e) => handleFieldNova('csllRetido', e.target.value)} placeholder="0,00" disabled={isNfServico} /></div>
                   </div>
                   {!isNfse && (
@@ -1080,6 +1089,8 @@ export function NotaFiscalServicoPage() {
 
   const initialLoadRef = useRef(false);
 
+  const [modoGrupoPisCofins, setModoGrupoPisCofins] = useState<string | null | undefined>(undefined);
+
   const carregar = useCallback(async () => {
     const baseUrl = GlobalConfig.getBaseUrl();
     const token = GlobalConfig.getJwToken();
@@ -1101,11 +1112,16 @@ export function NotaFiscalServicoPage() {
         serie: serie.trim() || undefined,
       });
 
-
-      const lista: NotaFiscal[] = getRows(resp.jsonBody ?? resp.data);
+      const payload: ObterNotasFiscaisResponse = resp.jsonBody ?? resp.data ?? {};
+      const lista: NotaFiscal[] = getRows(payload);
       setRows(lista);
+
+      const modo = payload.modoGrupoPisCofins;
+      setModoGrupoPisCofins(modo);
+
     } catch (err: any) {
       setRows([]);
+      setModoGrupoPisCofins(undefined);
       showToast(err?.message || 'Erro ao carregar notas fiscais.', 'error');
     } finally {
       setLoading(false);
@@ -2174,6 +2190,7 @@ export function NotaFiscalServicoPage() {
         servicosOptions={servicosOptions}
         seriesRaw={seriesRaw}
         seriesOptions={seriesOptions}
+        modoGrupoPisCofins={modoGrupoPisCofins}
       />
 
 

@@ -1030,6 +1030,36 @@ export const alterarParadaMaquinaCronometroCall = async (
 };
 
 // ============================================
+// API: Cancelar Parada Máquina (em aberto / pendente)
+// ============================================
+export const cancelarParadaMaquinaCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  payload: {
+    codigoEmpresa?: number;
+    numApontamento?: number;
+    numOrdem?: string;
+    numMaquina?: string;
+    usuario?: string;
+  },
+): Promise<ApiCallResponse> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/ParadasMaquina/Cancelar`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.PUT,
+    jwtToken ? { Authorization: `Bearer ${jwtToken}` } : {},
+    {},
+    {
+      Codigo_Empresa: payload.codigoEmpresa,
+      Num_Apontamento: payload.numApontamento ?? 0,
+      Num_Ordem: payload.numOrdem ?? '',
+      Num_Maquina: payload.numMaquina ?? '',
+      Usuario: payload.usuario ?? '',
+    },
+  );
+};
+
+// ============================================
 // API: Incluir Apontamento Producao Padrao
 // ============================================
 export const incluirApontProdPadraoCall = async (
@@ -1175,38 +1205,89 @@ export const alterarApontProdCronometroCall = async (
 // ============================================
 // API: Incluir Preparacao de Maquina
 // ============================================
-export const incluirPreparacaoMaquinaCall = async (
+type PreparacaoMaquinaPayload = {
+  codigoEmpresa?: number;
+  numOrdem?: string;
+  numOperacao?: number;
+  numApont?: number;
+  dataInicSetup?: string;
+  horaInicSetup?: string;
+  dataFimSetup?: string;
+  horaFimSetup?: string;
+  numRegistro?: string;
+  numMaquina?: string;
+  usuario?: string;
+};
+
+const sendPreparacaoMaquina = async (
   baseUrl: string,
   jwtToken: string | undefined,
-  payload: {
-    codigoEmpresa?: number;
-    numOrdem?: string;
-    numOperacao?: number;
-    dataInicSetup?: string;
-    horaInicSetup?: string;
-    dataFimSetup?: string;
-    horaFimSetup?: string;
-    numRegistro?: string;
-    numMaquina?: string;
-    usuario?: string;
-  },
+  pathSuffix: string,
+  method: ApiCallType,
+  payload: PreparacaoMaquinaPayload,
 ): Promise<ApiCallResponse> => {
-  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/PreparacaoMaquina`;
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/PreparacaoMaquina${pathSuffix}`;
   return apiManager.makeApiCall(
     url,
-    ApiCallType.POST,
+    method,
     jwtToken ? { Authorization: `Bearer ${jwtToken}` } : {},
     {},
     {
       Codigo_Empresa: payload.codigoEmpresa,
       Num_Ordem: payload.numOrdem ?? '',
-      Num_Operacao: payload.numOperacao,
+      Num_Operacao: payload.numOperacao ?? 0,
+      Num_Apont: payload.numApont ?? 0,
       Data_Inic_Setup: payload.dataInicSetup ?? '',
       Hora_Inic_Setup: payload.horaInicSetup ?? '',
       Data_Fim_Setup: payload.dataFimSetup ?? '',
       Hora_Fim_Setup: payload.horaFimSetup ?? '',
       Num_Registro: payload.numRegistro ?? '',
       Num_Maquina: payload.numMaquina ?? '',
+      Usuario: payload.usuario ?? '',
+    },
+  );
+};
+
+export const incluirPreparacaoMaquinaCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  payload: PreparacaoMaquinaPayload,
+): Promise<ApiCallResponse> => sendPreparacaoMaquina(baseUrl, jwtToken, '', ApiCallType.POST, payload);
+
+export const incluirPreparacaoMaquinaCronometroCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  payload: PreparacaoMaquinaPayload,
+): Promise<ApiCallResponse> => sendPreparacaoMaquina(baseUrl, jwtToken, '/Cronometro', ApiCallType.POST, payload);
+
+export const finalizarPreparacaoMaquinaCronometroCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  payload: PreparacaoMaquinaPayload,
+): Promise<ApiCallResponse> => sendPreparacaoMaquina(baseUrl, jwtToken, '', ApiCallType.PUT, payload);
+
+export const cancelarPreparacaoMaquinaCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  payload: {
+    codigoEmpresa?: number;
+    numApont: number;
+    numOrdem?: number;
+    numOperacao?: number;
+    usuario?: string;
+  },
+): Promise<ApiCallResponse> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/PreparacaoMaquina/Cancelar`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.PUT,
+    jwtToken ? { Authorization: `Bearer ${jwtToken}` } : {},
+    {},
+    {
+      Codigo_Empresa: payload.codigoEmpresa,
+      Num_Apont: payload.numApont,
+      Num_Ordem: payload.numOrdem,
+      Num_Operacao: payload.numOperacao,
       Usuario: payload.usuario ?? '',
     },
   );
@@ -1408,6 +1489,39 @@ export const verificaVersaoCall = async (
     url,
     ApiCallType.GET,
     token ? { Authorization: `Bearer ${token}` } : {},
+  );
+};
+
+// ============================================
+// API: Executar Migration (/api/v1/ExecutarMigration)
+// ============================================
+export type ExecutarMigrationResponse = {
+  tipoBD?: string;
+  sucesso?: boolean;
+  executouAgora?: boolean;
+  mensagem?: string;
+  batchesExecutados?: number;
+  batchesComSucesso?: number;
+  batchesComErro?: number;
+  avisos?: string[];
+};
+
+export const executarMigrationCall = async (
+  baseUrl: string,
+  tipoBD?: string,
+  forcar = false,
+  token?: string,
+): Promise<ApiCallResponse<ExecutarMigrationResponse>> => {
+  const params = new URLSearchParams();
+  if (tipoBD) params.set('tipoBD', tipoBD);
+  params.set('forcar', String(forcar));
+  const qs = params.toString();
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/ExecutarMigration${qs ? `?${qs}` : ''}`;
+  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.POST,
+    headers,
   );
 };
 
@@ -1830,6 +1944,172 @@ export const incluirOrdemManutCall = async (
       Aberto_Por: payload.abertoPor,
       Motivo_Abertura: payload.motivoAbertura,
       Prioridade: payload.prioridade,
+    },
+  );
+};
+
+// ============================================
+// API: Listar Atividades de Manutencao
+// ============================================
+export const listAtividadesManutCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  somenteAtivas = true,
+): Promise<ApiCallResponse> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/OrdensManut/Atividades`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.GET,
+    jwtToken ? { Authorization: `Bearer ${jwtToken}` } : {},
+    { somenteAtivas },
+  );
+};
+
+// ============================================
+// API: Listar Apontamentos de Manutencao
+// ============================================
+export const listOrdemManutApontamentosCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  params: {
+    codigoEmpresa: number | string;
+    numOrdem?: number | string;
+    dataInicio?: string;
+    dataFim?: string;
+  },
+): Promise<ApiCallResponse> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/OrdensManut/Apontamentos`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.GET,
+    jwtToken ? { Authorization: `Bearer ${jwtToken}` } : {},
+    {
+      Codigo_Empresa: params.codigoEmpresa,
+      Num_Ordem: params.numOrdem ?? '',
+      Data_Inicio: params.dataInicio ?? '',
+      Data_Fim: params.dataFim ?? '',
+    },
+  );
+};
+
+// ============================================
+// API: Incluir Apontamento de Manutencao
+// ============================================
+export const incluirOrdemManutApontamentoCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  payload: {
+    codigoEmpresa: number;
+    numOrdem: number;
+    codigoAtividade: number;
+    numRegistroTecnico?: string;
+    dataInicio?: string;
+    horaInicio?: string;
+    dataFim?: string;
+    horaFim?: string;
+    descricaoManutencao?: string;
+    observacoesApont?: string;
+    apontadoPor: string;
+    custoApont?: number;
+    cronometro?: boolean;
+    finalizarOM?: boolean;
+    situacaoFinalOM?: number;
+  },
+): Promise<ApiCallResponse> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/OrdensManut/Apontamentos`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.POST,
+    jwtToken ? { Authorization: `Bearer ${jwtToken}` } : {},
+    {},
+    {
+      Codigo_Empresa: payload.codigoEmpresa,
+      Num_Ordem: payload.numOrdem,
+      Codigo_Atividade: payload.codigoAtividade,
+      Num_Registro_Tecnico: payload.numRegistroTecnico ?? '',
+      Data_Inicio: payload.dataInicio ?? '',
+      Hora_Inicio: payload.horaInicio ?? '',
+      Data_Fim: payload.dataFim ?? '',
+      Hora_Fim: payload.horaFim ?? '',
+      Descricao_Manutencao: payload.descricaoManutencao ?? '',
+      Observacoes_Apont: payload.observacoesApont ?? '',
+      Apontado_Por: payload.apontadoPor,
+      Custo_Apont: payload.custoApont ?? null,
+      Cronometro: Boolean(payload.cronometro),
+      Finalizar_OM: Boolean(payload.finalizarOM),
+      Situacao_Final_OM: payload.situacaoFinalOM ?? 0,
+    },
+  );
+};
+
+// ============================================
+// API: Finalizar Apontamento de Manutencao
+// ============================================
+export const finalizarOrdemManutApontamentoCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  payload: {
+    codigoEmpresa: number;
+    numOrdem: number;
+    numApont: number;
+    dataFim?: string;
+    horaFim?: string;
+    descricaoManutencao?: string;
+    observacoesApont?: string;
+    numRegistroTecnico?: string;
+    custoApont?: number;
+    usuario: string;
+    finalizarOM?: boolean;
+    situacaoFinalOM?: number;
+  },
+): Promise<ApiCallResponse> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/OrdensManut/Apontamentos/Finalizar`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.PUT,
+    jwtToken ? { Authorization: `Bearer ${jwtToken}` } : {},
+    {},
+    {
+      Codigo_Empresa: payload.codigoEmpresa,
+      Num_Ordem: payload.numOrdem,
+      Num_Apont: payload.numApont,
+      Data_Fim: payload.dataFim ?? '',
+      Hora_Fim: payload.horaFim ?? '',
+      Descricao_Manutencao: payload.descricaoManutencao ?? '',
+      Observacoes_Apont: payload.observacoesApont ?? '',
+      Num_Registro_Tecnico: payload.numRegistroTecnico ?? '',
+      Custo_Apont: payload.custoApont ?? null,
+      Usuario: payload.usuario,
+      Finalizar_OM: Boolean(payload.finalizarOM),
+      Situacao_Final_OM: payload.situacaoFinalOM ?? 0,
+    },
+  );
+};
+
+// ============================================
+// API: Cancelar Apontamento de Manutencao
+// ============================================
+export const cancelarOrdemManutApontamentoCall = async (
+  baseUrl: string,
+  jwtToken: string | undefined,
+  payload: {
+    codigoEmpresa: number;
+    numOrdem: number;
+    numApont: number;
+    usuario: string;
+  },
+): Promise<ApiCallResponse> => {
+  const url = `${normalizeBaseUrl(baseUrl)}/api/v1/OrdensManut/Apontamentos/Cancelar`;
+  return apiManager.makeApiCall(
+    url,
+    ApiCallType.PUT,
+    jwtToken ? { Authorization: `Bearer ${jwtToken}` } : {},
+    {},
+    {
+      Codigo_Empresa: payload.codigoEmpresa,
+      Num_Ordem: payload.numOrdem,
+      Num_Apont: payload.numApont,
+      Usuario: payload.usuario,
     },
   );
 };
@@ -3086,6 +3366,7 @@ export default {
   adicionarLicencaCall,
   buscarNumeroHDCall,
   verificaVersaoCall,
+  executarMigrationCall,
   pedidosVendaCall,
   listPedidosCompraCall,
   pedidoCompraPutCall,
@@ -3141,6 +3422,9 @@ export default {
   incluirApontProdCronometroCall,
   alterarApontProdCronometroCall,
   incluirPreparacaoMaquinaCall,
+  incluirPreparacaoMaquinaCronometroCall,
+  finalizarPreparacaoMaquinaCronometroCall,
+  cancelarPreparacaoMaquinaCall,
   listPreparacaoMaquinaCall,
   listNotificacoesCall,
   alterarNotificacaoCall,

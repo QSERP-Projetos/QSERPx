@@ -46,6 +46,7 @@ export function TipoApontamentoPage({ embedded = false, onRequestClose }: TipoAp
   const [apontamentoProd, setApontamentoProd] = useState(apontamentoOptions[0].value);
   const [apontamentoMaoObra, setApontamentoMaoObra] = useState(apontamentoOptions[0].value);
   const [apontamentoParada, setApontamentoParada] = useState(apontamentoOptions[0].value);
+  const [apontamentoPreparacao, setApontamentoPreparacao] = useState(apontamentoOptions[0].value);
   const [permitirApontSemOper, setPermitirApontSemOper] = useState(false);
   const [initialized, setInitialized] = useState(false);
 
@@ -53,6 +54,7 @@ export function TipoApontamentoPage({ embedded = false, onRequestClose }: TipoAp
     setApontamentoProd(getValidOption(GlobalConfig.getTipoApontProd()));
     setApontamentoMaoObra(getValidOption(GlobalConfig.getTipoApontMaoObra()));
     setApontamentoParada(getValidOption(GlobalConfig.getTipoParadaMaquina()));
+    setApontamentoPreparacao(getValidOption(GlobalConfig.getTipoPreparacaoMaquina()));
     setPermitirApontSemOper(GlobalConfig.getPermitirApontamentoSemOperacao());
     setInitialized(true);
   }, []);
@@ -63,8 +65,9 @@ export function TipoApontamentoPage({ embedded = false, onRequestClose }: TipoAp
     GlobalConfig.setTipoApontProd(apontamentoProd);
     GlobalConfig.setTipoApontMaoObra(apontamentoMaoObra);
     GlobalConfig.setTipoParadaMaquina(apontamentoParada);
+    GlobalConfig.setTipoPreparacaoMaquina(apontamentoPreparacao);
     GlobalConfig.setPermitirApontamentoSemOperacao(permitirApontSemOper);
-  }, [initialized, apontamentoProd, apontamentoMaoObra, apontamentoParada, permitirApontSemOper]);
+  }, [initialized, apontamentoProd, apontamentoMaoObra, apontamentoParada, apontamentoPreparacao, permitirApontSemOper]);
 
   const handleClose = () => {
     if (onRequestClose) {
@@ -118,6 +121,17 @@ export function TipoApontamentoPage({ embedded = false, onRequestClose }: TipoAp
             onChange={setApontamentoParada}
             options={apontamentoOptions}
             ariaLabel="Tipo parada de máquina"
+            searchPlaceholder="Pesquisar tipo"
+          />
+        </label>
+
+        <label className="tipo-apontamento-card__field">
+          <span className="field-label">Tipo preparação de máquina</span>
+          <SearchableSelect
+            value={apontamentoPreparacao}
+            onChange={setApontamentoPreparacao}
+            options={apontamentoOptions}
+            ariaLabel="Tipo preparação de máquina"
             searchPlaceholder="Pesquisar tipo"
           />
         </label>

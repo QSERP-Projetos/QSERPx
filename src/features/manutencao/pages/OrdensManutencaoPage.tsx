@@ -10,12 +10,19 @@ import {
 import { ROUTES } from '../../../constants/routes';
 import { useToast } from '../../../contexts/ToastContext';
 import { CustomDatePicker } from '../../../components/CustomDatePicker';
+import { CustomTimePicker } from '../../../components/CustomTimePicker';
 import { SearchableSelect } from '../../../components/SearchableSelect';
 import { GlobalConfig } from '../../../services/globalConfig';
 import {
   acoesUsuariosCall,
+  cancelarOrdemManutApontamentoCall,
+  finalizarOrdemManutApontamentoCall,
+  incluirOrdemManutApontamentoCall,
   incluirOrdemManutCall,
+  listAtividadesManutCall,
+  listOrdemManutApontamentosCall,
   listOrdensManutCall,
+  listaFuncionariosCall,
   listaMaquinasEquipamentosCall,
   obterUsuariosTransacoesSistemaAcaoCall,
 } from '../../../services/apiCalls';
@@ -94,18 +101,27 @@ const toMaquinaOptions = (rows: any[]): SelectOption[] => {
 const parseDateTimeForSort = (dateValue: any, timeValue: any) => {
   const dateMatch = String(dateValue ?? '')
     .trim()
-    .match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    .match(/^(\d{2})\/(\d{2})\/(\d{2,4})$/);
 
   if (!dateMatch) return 0;
 
+  const year = dateMatch[3].length === 2 ? 2000 + Number(dateMatch[3]) : Number(dateMatch[3]);
   const timeMatch = String(timeValue ?? '')
     .trim()
     .match(/^(\d{2}):(\d{2})/);
 
   const hour = timeMatch ? Number(timeMatch[1]) : 0;
   const minute = timeMatch ? Number(timeMatch[2]) : 0;
-  const date = new Date(Number(dateMatch[3]), Number(dateMatch[2]) - 1, Number(dateMatch[1]), hour, minute, 0, 0);
+  const date = new Date(year, Number(dateMatch[2]) - 1, Number(dateMatch[1]), hour, minute, 0, 0);
   return Number.isFinite(date.getTime()) ? date.getTime() : 0;
+};
+
+const obterDescricaoOrigemManut = (origem: any) => {
+  const code = Number(origem);
+  if (code === 1) return 'Manual/Planejada';
+  if (code === 2) return 'Corretiva';
+  if (code === 3) return 'Plano';
+  return '-';
 };
 
 const prioridadePeso = (value: any) => {
@@ -222,6 +238,32 @@ export function OrdensManutencaoPage() {
   const [filtrosOpen, setFiltrosOpen] = useState(false);
   const initialLoadRef = useRef(false);
 
+  const [atividades, setAtividades] = useState<SelectOption[]>([]);
+  const [tecnicos, setTecnicos] = useState<SelectOption[]>([]);
+  const [apontamentosOM, setApontamentosOM] = useState<any[]>([]);
+  const [loadingApont, setLoadingApont] = useState(false);
+  const [novoApontOpen, setNovoApontOpen] = useState(false);
+  const [savingApont, setSavingApont] = useState(false);
+  const [confirmCancelarApont, setConfirmCancelarApont] = useState<number | null>(null);
+  const [apontForm, setApontForm] = useState({
+    codigoAtividade: '',
+    numRegistroTecnico: '',
+    modoCronometro: false,
+    dataInicio: formatToday(),
+    horaInicio: '',
+    dataFim: formatToday(),
+    horaFim: '',
+    descricaoManutencao: '',
+    observacoesApont: '',
+    finalizarOM: false,
+  });
+  const [finalizandoApontRow, setFinalizandoApontRow] = useState<any | null>(null);
+  const [finalizarApontForm, setFinalizarApontForm] = useState({
+    descricaoManutencao: '',
+    observacoesApont: '',
+    finalizarOM: false,
+  });
+
   const [form, setForm] = useState({
     numIdent: '',
     motivoAbertura: '',
@@ -316,6 +358,193 @@ export function OrdensManutencaoPage() {
       setLoading(false);
     }
   }, [dataFim, dataInicio, numOrdem, showToast, situacao]);
+
+  const carregarApoioApontamento = useCallback(async () => {
+    const baseUrl = GlobalConfig.getBaseUrl();
+    const token = GlobalConfig.getJwToken();
+    const usuario = GlobalConfig.getUsuario();
+    if (!baseUrl || !token) return;
+
+    try {
+      const [ativResp, funcResp] = await Promise.all([
+        listAtividadesManutCall(baseUrl, token, true),
+        usuario ? listaFuncionariosCall(baseUrl, token, usuario) : Promise.resolve({ succeeded: false } as any),
+      ]);
+
+      const ativList = getRows(ativResp.jsonBody || ativResp.data)
+        .map((a: any) => {
+          const val = String(a?.codigo_Atividade ?? a?.Codigo_Atividade ?? '').trim();
+          const desc = String(a?.descricao_Atividade ?? a?.Descricao_Atividade ?? '').trim();
+          return val ? { value: val, label: desc ? `${val} - ${desc}` : val } : null;
+        })
+        .filter((x: any): x is SelectOption => Boolean(x));
+      setAtividades(ativList);
+
+      const funcPayload = (funcResp?.jsonBody as any)?.listaFuncionarios ?? (funcResp?.data as any)?.listaFuncionarios ?? funcResp?.jsonBody ?? funcResp?.data;
+      const funcList = getRows(funcPayload)
+        .map((f: any) => {
+          const val = String(f?.num_Registro ?? f?.num_registro ?? f?.codigo_Funcionario ?? '').trim();
+          const nome = String(f?.nome_Func ?? f?.nome_func ?? f?.nome ?? '').trim();
+          return val ? { value: val, label: nome ? `${val} - ${nome}` : val } : null;
+        })
+        .filter((x: any): x is SelectOption => Boolean(x));
+      setTecnicos(funcList);
+    } catch {
+      // Mantem tela funcional mesmo sem apoio carregado
+    }
+  }, []);
+
+  const carregarApontamentosOM = useCallback(async (ordemRow: any) => {
+    const baseUrl = GlobalConfig.getBaseUrl();
+    const token = GlobalConfig.getJwToken();
+    const codigoEmpresa = GlobalConfig.getCodEmpresa();
+    const numOrdemStr = String(ordemRow?.num_Ordem ?? ordemRow?.num_ordem ?? '').trim();
+    if (!baseUrl || !token || !codigoEmpresa || !numOrdemStr) return;
+
+    setLoadingApont(true);
+    try {
+      const resp = await listOrdemManutApontamentosCall(baseUrl, token, {
+        codigoEmpresa,
+        numOrdem: Number(numOrdemStr) || numOrdemStr,
+      });
+      setApontamentosOM(getRows(resp.jsonBody || resp.data));
+    } catch {
+      setApontamentosOM([]);
+    } finally {
+      setLoadingApont(false);
+    }
+  }, []);
+
+  const abrirDetalhesOM = useCallback(
+    (row: any) => {
+      setSelecionado(row);
+      setDetalhesOpen(true);
+      setNovoApontOpen(false);
+      setFinalizandoApontRow(null);
+      setConfirmCancelarApont(null);
+      void carregarApoioApontamento();
+      void carregarApontamentosOM(row);
+    },
+    [carregarApoioApontamento, carregarApontamentosOM],
+  );
+
+  const handleSalvarApontamento = async () => {
+    const baseUrl = GlobalConfig.getBaseUrl();
+    const token = GlobalConfig.getJwToken();
+    const codigoEmpresa = GlobalConfig.getCodEmpresa();
+    const usuario = GlobalConfig.getUsuario();
+    const numOrdemVal = Number(selecionado?.num_Ordem ?? selecionado?.num_ordem ?? 0);
+
+    if (!baseUrl || !token || !codigoEmpresa || !numOrdemVal) return;
+    if (!apontForm.codigoAtividade) {
+      showToast('Selecione a atividade de manutenção.', 'error');
+      return;
+    }
+
+    setSavingApont(true);
+    try {
+      const resp = await incluirOrdemManutApontamentoCall(baseUrl, token, {
+        codigoEmpresa,
+        numOrdem: numOrdemVal,
+        codigoAtividade: Number(apontForm.codigoAtividade),
+        numRegistroTecnico: apontForm.numRegistroTecnico,
+        dataInicio: apontForm.modoCronometro ? '' : apontForm.dataInicio,
+        horaInicio: apontForm.modoCronometro ? '' : apontForm.horaInicio,
+        dataFim: apontForm.modoCronometro ? '' : apontForm.dataFim,
+        horaFim: apontForm.modoCronometro ? '' : apontForm.horaFim,
+        descricaoManutencao: apontForm.descricaoManutencao,
+        observacoesApont: apontForm.observacoesApont,
+        apontadoPor: usuario || 'SISTEMA',
+        cronometro: apontForm.modoCronometro,
+        finalizarOM: apontForm.modoCronometro ? false : apontForm.finalizarOM,
+      });
+
+      if (!resp.succeeded) {
+        showToast(getApiErrorMessage(resp, 'Falha ao gravar apontamento de manutenção.'), 'error');
+        return;
+      }
+
+      showToast(
+        apontForm.modoCronometro ? 'Apontamento iniciado em cronômetro!' : 'Apontamento de manutenção registrado!',
+        'success',
+      );
+      setNovoApontOpen(false);
+      await Promise.all([carregarApontamentosOM(selecionado), carregarOrdens()]);
+    } catch (error: any) {
+      showToast(error?.message || 'Erro ao gravar apontamento.', 'error');
+    } finally {
+      setSavingApont(false);
+    }
+  };
+
+  const handleFinalizarApontamento = async () => {
+    const baseUrl = GlobalConfig.getBaseUrl();
+    const token = GlobalConfig.getJwToken();
+    const codigoEmpresa = GlobalConfig.getCodEmpresa();
+    const usuario = GlobalConfig.getUsuario();
+    const numOrdemVal = Number(selecionado?.num_Ordem ?? selecionado?.num_ordem ?? 0);
+    const numApontVal = Number(finalizandoApontRow?.num_Apont ?? finalizandoApontRow?.numApont ?? 0);
+
+    if (!baseUrl || !token || !codigoEmpresa || !numOrdemVal || !numApontVal) return;
+
+    setSavingApont(true);
+    try {
+      const resp = await finalizarOrdemManutApontamentoCall(baseUrl, token, {
+        codigoEmpresa,
+        numOrdem: numOrdemVal,
+        numApont: numApontVal,
+        descricaoManutencao: finalizarApontForm.descricaoManutencao,
+        observacoesApont: finalizarApontForm.observacoesApont,
+        usuario: usuario || 'SISTEMA',
+        finalizarOM: finalizarApontForm.finalizarOM,
+      });
+
+      if (!resp.succeeded) {
+        showToast(getApiErrorMessage(resp, 'Falha ao finalizar apontamento.'), 'error');
+        return;
+      }
+
+      showToast('Apontamento finalizado com sucesso!', 'success');
+      setFinalizandoApontRow(null);
+      await Promise.all([carregarApontamentosOM(selecionado), carregarOrdens()]);
+    } catch (error: any) {
+      showToast(error?.message || 'Erro ao finalizar apontamento.', 'error');
+    } finally {
+      setSavingApont(false);
+    }
+  };
+
+  const handleCancelarApontamento = async (numApontVal: number) => {
+    const baseUrl = GlobalConfig.getBaseUrl();
+    const token = GlobalConfig.getJwToken();
+    const codigoEmpresa = GlobalConfig.getCodEmpresa();
+    const usuario = GlobalConfig.getUsuario();
+    const numOrdemVal = Number(selecionado?.num_Ordem ?? selecionado?.num_ordem ?? 0);
+
+    if (!baseUrl || !token || !codigoEmpresa || !numOrdemVal || !numApontVal) return;
+
+    setSavingApont(true);
+    try {
+      const resp = await cancelarOrdemManutApontamentoCall(baseUrl, token, {
+        codigoEmpresa,
+        numOrdem: numOrdemVal,
+        numApont: numApontVal,
+        usuario: usuario || 'SISTEMA',
+      });
+      if (!resp.succeeded) {
+        showToast(getApiErrorMessage(resp, 'Falha ao cancelar apontamento.'), 'error');
+        return;
+      }
+
+      showToast('Apontamento cancelado.', 'success');
+      setConfirmCancelarApont(null);
+      await Promise.all([carregarApontamentosOM(selecionado), carregarOrdens()]);
+    } catch (error: any) {
+      showToast(error?.message || 'Erro ao cancelar apontamento.', 'error');
+    } finally {
+      setSavingApont(false);
+    }
+  };
 
   const handleApplyFiltros = useCallback(() => {
     const temDataInicio = Boolean(dataInicio.trim());
@@ -650,6 +879,16 @@ export function OrdensManutencaoPage() {
                           value: `${String(row?.data_Abertura ?? row?.data_abertura ?? '-')} ${String(row?.hora_Abertura ?? row?.hora_abertura ?? '')}`.trim(),
                         },
                         {
+                          label: 'Origem',
+                          value: String(row?.descricao_Origem ?? obterDescricaoOrigemManut(row?.origem_Ordem)),
+                        },
+                        {
+                          label: 'Apontamentos',
+                          value: row?.tem_Apont_Pendente
+                            ? `${Number(row?.qtd_Apontamentos ?? 0)} (Em aberto)`
+                            : String(Number(row?.qtd_Apontamentos ?? 0)),
+                        },
+                        {
                           label: 'Prioridade',
                           value: (
                             <span className={`ordens-manutencao-prioridade ordens-manutencao-prioridade--${prioridadeTextoClass(row?.prioridade)}`}>
@@ -663,10 +902,7 @@ export function OrdensManutencaoPage() {
                           {obterDescricaoSituacaoOrdemManut(getSituacaoOrdemCodigo(row)) || '-'}
                         </span>
                       }
-                      onOpen={() => {
-                        setSelecionado(row);
-                        setDetalhesOpen(true);
-                      }}
+                      onOpen={() => abrirDetalhesOM(row)}
                     />
                   ))}
                 </DataList>
@@ -796,18 +1032,296 @@ export function OrdensManutencaoPage() {
                 <span>Situação</span>
                 <input value={obterDescricaoSituacaoOrdemManut(getSituacaoOrdemCodigo(selecionado)) || '-'} readOnly />
               </label>
+              <label>
+                <span>Origem</span>
+                <input
+                  value={String(selecionado?.descricao_Origem ?? obterDescricaoOrigemManut(selecionado?.origem_Ordem))}
+                  readOnly
+                />
+              </label>
               <label className="form-grid-3__full">
                 <span>Motivo abertura</span>
                 <input value={String(selecionado?.motivo_Abertura ?? selecionado?.motivo_abertura ?? '-')} readOnly />
               </label>
               <label className="form-grid-3__full">
                 <span>Problema</span>
-                <input value={String(selecionado?.problema ?? '-')} readOnly />
+                <input
+                  value={String(selecionado?.descricao_Problema ?? selecionado?.problema ?? '-')}
+                  readOnly
+                />
               </label>
               <label className="form-grid-3__full">
                 <span>Ação</span>
-                <input value={String(selecionado?.acao ?? '-')} readOnly />
+                <input
+                  value={String(selecionado?.descricao_Plano_Acao ?? selecionado?.acao ?? '-')}
+                  readOnly
+                />
               </label>
+            </div>
+
+            <div style={{ marginTop: '1rem', borderTop: '1px solid var(--border-color, #e5e7eb)', paddingTop: '0.85rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.6rem' }}>
+                <strong>Apontamentos de manutenção ({apontamentosOM.length})</strong>
+                {getSituacaoOrdemCodigo(selecionado) !== '8' && getSituacaoOrdemCodigo(selecionado) !== '9' && (
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => {
+                      setFinalizandoApontRow(null);
+                      setConfirmCancelarApont(null);
+                      setApontForm({
+                        codigoAtividade: atividades[0]?.value ?? '',
+                        numRegistroTecnico: '',
+                        modoCronometro: false,
+                        dataInicio: formatToday(),
+                        horaInicio: '',
+                        dataFim: formatToday(),
+                        horaFim: '',
+                        descricaoManutencao: '',
+                        observacoesApont: '',
+                        finalizarOM: false,
+                      });
+                      setNovoApontOpen((prev) => !prev);
+                    }}
+                  >
+                    {novoApontOpen ? 'Fechar formulário' : '+ Novo apontamento'}
+                  </button>
+                )}
+              </div>
+
+              {novoApontOpen && (
+                <div className="form-grid-3" style={{ marginBottom: '0.9rem', padding: '0.75rem', borderRadius: '8px', background: 'var(--bg-subtle, rgba(148,163,184,0.08))' }}>
+                  <label className="form-grid-3__full">
+                    <span>Atividade *</span>
+                    <SearchableSelect
+                      value={apontForm.codigoAtividade}
+                      onChange={(val) => setApontForm((p) => ({ ...p, codigoAtividade: val }))}
+                      options={[{ value: '', label: 'Selecione' }, ...atividades]}
+                      ariaLabel="Atividade de manutenção"
+                      searchPlaceholder="Pesquisar atividade"
+                    />
+                  </label>
+                  <label>
+                    <span>Técnico</span>
+                    <SearchableSelect
+                      value={apontForm.numRegistroTecnico}
+                      onChange={(val) => setApontForm((p) => ({ ...p, numRegistroTecnico: val }))}
+                      options={[{ value: '', label: 'Selecione' }, ...tecnicos]}
+                      ariaLabel="Técnico"
+                      searchPlaceholder="Pesquisar técnico"
+                    />
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '1.35rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={apontForm.modoCronometro}
+                      onChange={(e) => setApontForm((p) => ({ ...p, modoCronometro: e.target.checked }))}
+                    />
+                    <span>Iniciar em cronômetro (em aberto)</span>
+                  </label>
+
+                  {!apontForm.modoCronometro && (
+                    <>
+                      <label>
+                        <span>Data início</span>
+                        <CustomDatePicker
+                          value={apontForm.dataInicio}
+                          onChange={(val) => setApontForm((p) => ({ ...p, dataInicio: val }))}
+                        />
+                      </label>
+                      <label>
+                        <span>Hora início</span>
+                        <CustomTimePicker
+                          value={apontForm.horaInicio}
+                          onChange={(val) => setApontForm((p) => ({ ...p, horaInicio: val }))}
+                        />
+                      </label>
+                      <label>
+                        <span>Data fim</span>
+                        <CustomDatePicker
+                          value={apontForm.dataFim}
+                          onChange={(val) => setApontForm((p) => ({ ...p, dataFim: val }))}
+                        />
+                      </label>
+                      <label>
+                        <span>Hora fim</span>
+                        <CustomTimePicker
+                          value={apontForm.horaFim}
+                          onChange={(val) => setApontForm((p) => ({ ...p, horaFim: val }))}
+                        />
+                      </label>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '1.35rem' }}>
+                        <input
+                          type="checkbox"
+                          checked={apontForm.finalizarOM}
+                          onChange={(e) => setApontForm((p) => ({ ...p, finalizarOM: e.target.checked }))}
+                        />
+                        <span>Finalizar Ordem de Manutenção</span>
+                      </label>
+                    </>
+                  )}
+
+                  <label className="form-grid-3__full">
+                    <span>Descrição do serviço / manutenção</span>
+                    <input
+                      value={apontForm.descricaoManutencao}
+                      onChange={(e) => setApontForm((p) => ({ ...p, descricaoManutencao: e.target.value }))}
+                      placeholder="Descreva o serviço executado"
+                    />
+                  </label>
+                  <label className="form-grid-3__full">
+                    <span>Observações</span>
+                    <input
+                      value={apontForm.observacoesApont}
+                      onChange={(e) => setApontForm((p) => ({ ...p, observacoesApont: e.target.value }))}
+                      placeholder="Observações adicionais"
+                    />
+                  </label>
+                  <div className="form-grid-3__full" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => setNovoApontOpen(false)}
+                      disabled={savingApont}
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      type="button"
+                      className="primary-button"
+                      onClick={() => void handleSalvarApontamento()}
+                      disabled={savingApont}
+                    >
+                      {savingApont ? 'Salvando...' : apontForm.modoCronometro ? 'Iniciar apontamento' : 'Gravar apontamento'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {finalizandoApontRow && (
+                <div className="form-grid-3" style={{ marginBottom: '0.9rem', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border-color, #d1d5db)' }}>
+                  <div className="form-grid-3__full">
+                    <strong>Finalizar apontamento #{finalizandoApontRow?.num_Apont}</strong>
+                  </div>
+                  <label className="form-grid-3__full">
+                    <span>Descrição do serviço executado</span>
+                    <input
+                      value={finalizarApontForm.descricaoManutencao}
+                      onChange={(e) => setFinalizarApontForm((p) => ({ ...p, descricaoManutencao: e.target.value }))}
+                    />
+                  </label>
+                  <label className="form-grid-3__full">
+                    <span>Observações</span>
+                    <input
+                      value={finalizarApontForm.observacoesApont}
+                      onChange={(e) => setFinalizarApontForm((p) => ({ ...p, observacoesApont: e.target.value }))}
+                    />
+                  </label>
+                  <label className="form-grid-3__full" style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                    <input
+                      type="checkbox"
+                      checked={finalizarApontForm.finalizarOM}
+                      onChange={(e) => setFinalizarApontForm((p) => ({ ...p, finalizarOM: e.target.checked }))}
+                    />
+                    <span>Finalizar a Ordem de Manutenção ao concluir</span>
+                  </label>
+                  <div className="form-grid-3__full" style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                    <button type="button" className="secondary-button" onClick={() => setFinalizandoApontRow(null)} disabled={savingApont}>
+                      Voltar
+                    </button>
+                    <button type="button" className="primary-button" onClick={() => void handleFinalizarApontamento()} disabled={savingApont}>
+                      {savingApont ? 'Finalizando...' : 'Confirmar finalização'}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {loadingApont ? (
+                <p className="module-empty">Carregando apontamentos...</p>
+              ) : apontamentosOM.length === 0 ? (
+                <p className="module-empty">Nenhum apontamento registrado nesta OM.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  {apontamentosOM.map((ap: any) => {
+                    const numAp = Number(ap?.num_Apont ?? 0);
+                    const pendente = Number(ap?.situacao_Apont ?? 0) === 0;
+                    return (
+                      <div
+                        key={`om-apont-${numAp}`}
+                        style={{
+                          padding: '0.6rem 0.75rem',
+                          borderRadius: '8px',
+                          border: '1px solid var(--border-color, #e5e7eb)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          flexWrap: 'wrap',
+                          gap: '0.5rem',
+                        }}
+                      >
+                        <div style={{ fontSize: '0.86rem' }}>
+                          <div>
+                            <strong>#{numAp}</strong> - {String(ap?.descricao_Atividade ?? `Atividade ${ap?.codigo_Atividade ?? ''}`)}
+                            {' · '}
+                            <span className={`badge ${pendente ? 'warning' : 'success'}`}>
+                              {pendente ? 'Em andamento' : 'Concluído'}
+                            </span>
+                          </div>
+                          <div style={{ opacity: 0.85, marginTop: '0.2rem' }}>
+                            Início: {String(ap?.data_Inicio ?? '-')} {String(ap?.hora_Inicio ?? '')}
+                            {!pendente && ` · Fim: ${String(ap?.data_Fim ?? '-')} ${String(ap?.hora_Fim ?? '')}`}
+                            {ap?.nome_Tecnico ? ` · Técnico: ${ap.nome_Tecnico}` : ''}
+                            {ap?.apontado_Por ? ` · Usuário: ${ap.apontado_Por}` : ''}
+                          </div>
+                          {ap?.descricao_Manutencao ? <div style={{ marginTop: '0.2rem' }}>{String(ap.descricao_Manutencao)}</div> : null}
+                        </div>
+
+                        {pendente && (
+                          <div style={{ display: 'flex', gap: '0.4rem' }}>
+                            {confirmCancelarApont === numAp ? (
+                              <button
+                                type="button"
+                                className="primary-button"
+                                style={{ backgroundColor: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                                disabled={savingApont}
+                                onClick={() => void handleCancelarApontamento(numAp)}
+                              >
+                                Confirmar cancelamento
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                className="secondary-button"
+                                style={{ color: 'var(--color-danger)', borderColor: 'var(--color-danger)' }}
+                                disabled={savingApont}
+                                onClick={() => setConfirmCancelarApont(numAp)}
+                              >
+                                Cancelar
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="primary-button"
+                              disabled={savingApont}
+                              onClick={() => {
+                                setConfirmCancelarApont(null);
+                                setFinalizandoApontRow(ap);
+                                setFinalizarApontForm({
+                                  descricaoManutencao: String(ap?.descricao_Manutencao ?? ''),
+                                  observacoesApont: String(ap?.observacoes_Apont ?? ''),
+                                  finalizarOM: false,
+                                });
+                              }}
+                            >
+                              Finalizar
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="form-actions ordens-manutencao-detalhes-actions">
@@ -819,7 +1333,7 @@ export function OrdensManutencaoPage() {
                   setSelecionado(null);
                 }}
               >
-                Cancelar
+                Fechar
               </button>
             </div>
           </article>

@@ -54,6 +54,7 @@ interface Props {
     mensagem: string,
     info?: { autorizada?: boolean; sefazOk?: boolean; destino?: number },
   ) => void;
+  modoGrupoPisCofins: string;
 }
 
 const RESP_FRETE_OPTS = [
@@ -95,7 +96,7 @@ const TIPO_INTERMEDIO_OPTS = [
   { value: '3', label: '3 - Importação por encomenda' },
 ];
 
-export function FaturamentoEmissaoDiversaModal({ open, numSolicitacao, combos, onClose, onEmitida }: Props) {
+export function FaturamentoEmissaoDiversaModal({ open, numSolicitacao, combos, onClose, onEmitida, modoGrupoPisCofins }: Props) {
   const { showToast } = useToast();
   const titleId = useId();
   const formId = useId();
@@ -1166,6 +1167,7 @@ export function FaturamentoEmissaoDiversaModal({ open, numSolicitacao, combos, o
                             maxLength={2}
                             value={itemAtual.tributacaoPis || ''}
                             onChange={(e) => atualizarItem(itemEditIdx, { tributacaoPis: e.target.value })}
+                            disabled={modoGrupoPisCofins !== "Gera"}
                           />
                           <button
                             type="button"
@@ -1181,6 +1183,7 @@ export function FaturamentoEmissaoDiversaModal({ open, numSolicitacao, combos, o
                                 itemIndex: itemEditIdx,
                               })
                             }
+                            disabled={modoGrupoPisCofins !== "Gera"}
                           >
                             <IoSearchOutline size={16} />
                           </button>
@@ -1194,6 +1197,7 @@ export function FaturamentoEmissaoDiversaModal({ open, numSolicitacao, combos, o
                             maxLength={2}
                             value={itemAtual.tributacaoCofins || ''}
                             onChange={(e) => atualizarItem(itemEditIdx, { tributacaoCofins: e.target.value })}
+                            disabled={modoGrupoPisCofins !== "Gera"}
                           />
                           <button
                             type="button"
@@ -1209,6 +1213,7 @@ export function FaturamentoEmissaoDiversaModal({ open, numSolicitacao, combos, o
                                 itemIndex: itemEditIdx,
                               })
                             }
+                            disabled={modoGrupoPisCofins !== "Gera"}
                           >
                             <IoSearchOutline size={16} />
                           </button>

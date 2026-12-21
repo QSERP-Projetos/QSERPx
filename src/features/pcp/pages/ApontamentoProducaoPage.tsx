@@ -383,9 +383,13 @@ const isCronometroTipo = (value?: string) => {
 const isApontCronometroTipo = (row: any) =>
   String(getFirstFilledValue(row, ['origem_Apont', 'Origem_Apont', 'origemApont', 'Origem_apont']) ?? '').trim() === '7';
 
-// Cronômetro ainda em aberto: nenhuma quantidade informada ainda, pendente de finalização.
+// Cronômetro ainda em aberto: Situacao_Apontamento = 0 e nenhuma quantidade informada ainda, pendente de finalização.
 const isApontCronometroAberto = (row: any) => {
   if (!isApontCronometroTipo(row)) return false;
+
+  const situacaoRaw = getFirstFilledValue(row, ['situacao_Apontamento', 'Situacao_Apontamento', 'situacaoApontamento']);
+  const situacao = Number(situacaoRaw);
+  if (Number.isFinite(situacao) && situacao !== 0) return false;
 
   const qtdProduzida = parseNumber(
     getFirstFilledValue(row, ['qtd_Produzida', 'Qtd_Produzida', 'qtdProduzida', 'qtd_Apontada', 'Qtd_Apontada', 'qtdApontada']),

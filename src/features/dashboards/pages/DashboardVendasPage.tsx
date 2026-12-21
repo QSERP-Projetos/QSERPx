@@ -7,6 +7,7 @@ import {
   IoChevronUpOutline,
   IoDownloadOutline,
   IoFilterOutline,
+  IoHelpCircleOutline,
   IoRefreshOutline,
   IoStatsChartOutline,
 } from 'react-icons/io5';
@@ -16,6 +17,7 @@ import { useToast } from '../../../contexts/ToastContext';
 import { GlobalConfig } from '../../../services/globalConfig';
 import { CustomDatePicker } from '../../../components/CustomDatePicker';
 import { AdvancedFiltersPanel } from '../../../components/AdvancedFiltersPanel';
+import { ModalHeaderActions } from '../../../components/ModalHeaderActions';
 import { SearchableSelect } from '../../../components/SearchableSelect';
 import { DashboardKpiCards } from '../components/DashboardKpiCards';
 import { DashboardSummaryTable } from '../components/DashboardSummaryTable';
@@ -58,6 +60,37 @@ type AccumulatedBillingRow = {
   order: number;
   total: number;
   topClients: Array<{ label: string; total: number }>;
+};
+
+type BaseCalculoScope = 'com_impostos' | 'valor_nf' | 'sem_impostos';
+
+const readFirstNumber = (item: Record<string, any>, keys: string[]) => {
+  for (const key of keys) {
+    const raw = item?.[key];
+    if (raw !== undefined && raw !== null && String(raw).trim() !== '') {
+      return toNumber(raw);
+    }
+  }
+  return null;
+};
+
+const getBillingAmount = (item: Record<string, any>, baseCalculo: BaseCalculoScope) => {
+  if (baseCalculo === 'com_impostos') {
+    const bruto = readFirstNumber(item, ['Valor_Mercadoria_Bruto', 'valor_Mercadoria_Bruto', 'valorMercadoriaBruto']);
+    if (bruto !== null) return bruto;
+  } else if (baseCalculo === 'sem_impostos') {
+    const liquido = readFirstNumber(item, ['Valor_Mercadoria', 'valor_Mercadoria', 'valorMercadoria']);
+    if (liquido !== null) return liquido;
+  }
+
+  return toNumber(
+    item?.Valor_Total ??
+    item?.valor_Total ??
+    item?.valorTotal ??
+    item?.Valor_Mercadoria ??
+    item?.valor_Mercadoria ??
+    0,
+  );
 };
 
 const getText = (value: unknown) => String(value ?? '').trim();
@@ -384,6 +417,9 @@ export function DashboardVendasPage() {
   const [activeAccumulatedKey, setActiveAccumulatedKey] = useState<string | null>(null);
   const [expandedTopClients, setExpandedTopClients] = useState<string[]>([]);
   const [destinatarioScope, setDestinatarioScope] = useState<'todos' | 'clientes'>('todos');
+  const [operacaoScope, setOperacaoScope] = useState<'padrao' | 'somente_venda'>('padrao');
+  const [baseCalculoScope, setBaseCalculoScope] = useState<BaseCalculoScope>('com_impostos');
+  const [helpModalOpen, setHelpModalOpen] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [hasFetched, setHasFetched] = useState(false);
@@ -407,6 +443,34 @@ export function DashboardVendasPage() {
     [],
   );
 
+  const operacaoOptions = useMemo<Option[]>(
+    () => [
+      { value: 'padrao', label: 'Faturamento' },
+      { value: 'somente_venda', label: 'Somente Venda' },
+    ],
+    [],
+  );
+
+  const baseCalculoOptions = useMemo<Option[]>(
+    () => [
+      { value: 'com_impostos', label: 'Com Impostos' },
+      { value: 'valor_nf', label: 'Valor Faturado (NF)' },
+      { value: 'sem_impostos', label: 'Sem Impostos' },
+    ],
+    [],
+  );
+
+  useEffect(() => {
+    if (!helpModalOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setHelpModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [helpModalOpen]);
+
   useEffect(() => {
     if (!advancedOpen) return;
     setDraftDataDe(appliedDataDe);
@@ -416,9 +480,18 @@ export function DashboardVendasPage() {
 
   const filteredFaturamento = useMemo(() => {
     const source = payload.Faturamento ?? [];
-    if (destinatarioScope === 'todos') return source;
-    return source.filter((item) => !isFornecedorItem(item));
-  }, [destinatarioScope, payload.Faturamento]);
+    return source.filter((item) => {
+      if (destinatarioScope !== 'todos' && isFornecedorItem(item)) return false;
+      if (operacaoScope === 'somente_venda') {
+        const tipoOpRaw = (item as Record<string, any>)?.Tipo_Operacao ?? (item as Record<string, any>)?.tipo_Operacao ?? (item as Record<string, any>)?.tipoOperacao;
+        const tipoOp = Number(tipoOpRaw);
+        if (Number.isFinite(tipoOp) && tipoOp !== 1 && tipoOp !== 5 && tipoOp !== 9) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [destinatarioScope, operacaoScope, payload.Faturamento]);
 
   const filteredAtraso = useMemo(() => {
     const source = payload.Atraso ?? [];
@@ -514,7 +587,7 @@ export function DashboardVendasPage() {
     const forecast = filteredForecast;
 
     const totalFaturamento = faturamento.reduce(
-      (acc, item) => acc + toNumber(item?.Valor_Total ?? item?.valor_Total ?? item?.valorTotal ?? 0),
+      (acc, item) => acc + getBillingAmount((item ?? {}) as Record<string, any>, baseCalculoScope),
       0,
     );
 
@@ -574,7 +647,7 @@ export function DashboardVendasPage() {
       { key: 'total-forecast', label: 'Total previsto (forecast)', value: totalForecast, format: 'currency' },
       { key: 'qtd-clientes-faturados', label: 'Clientes faturados', value: clientesFaturados.size, format: 'number' },
     ];
-  }, [filteredAtraso, filteredFaturamento, filteredForecast]);
+  }, [baseCalculoScope, filteredAtraso, filteredFaturamento, filteredForecast]);
 
   const faturamentoAcumuladoTipo = useMemo(() => {
     const api = payload.FaturamentoAcumulado as Record<string, any> | null | undefined;
@@ -645,9 +718,9 @@ export function DashboardVendasPage() {
     const start = new Date(parsedDe.getFullYear(), parsedDe.getMonth(), parsedDe.getDate()).getTime();
     const end = new Date(parsedAte.getFullYear(), parsedAte.getMonth(), parsedAte.getDate()).getTime();
 
-    for (const rawItem of payload.Faturamento ?? []) {
+    for (const rawItem of filteredFaturamento) {
       const item = (rawItem ?? {}) as Record<string, any>;
-      const value = toNumber(item?.Valor_Total ?? item?.valor_Total ?? item?.valorTotal ?? 0);
+      const value = getBillingAmount(item, baseCalculoScope);
       if (value === 0) continue;
 
       const date = getVendasItemDate(item, { allowMonthFallback: true });
@@ -699,7 +772,7 @@ export function DashboardVendasPage() {
     }
 
     return rows.sort((a, b) => a.order - b.order);
-  }, [appliedDataAte, appliedDataDe, payload.Faturamento, payload.FaturamentoAcumulado]);
+  }, [appliedDataAte, appliedDataDe, baseCalculoScope, filteredFaturamento, payload.FaturamentoAcumulado]);
 
   const faturamentoAcumuladoMax = useMemo(() => {
     return Math.max(1, ...faturamentoAcumuladoRows.map((row) => Math.abs(Number(row.total ?? 0))));
@@ -775,7 +848,7 @@ export function DashboardVendasPage() {
       const item = (rawItem ?? {}) as Record<string, any>;
       const regionLabel = getRegionLabel(item);
       const clientLabel = getClientLabel(item);
-      const value = toNumber(item?.Valor_Total ?? item?.valor_Total ?? item?.valorTotal ?? 0);
+      const value = getBillingAmount(item, baseCalculoScope);
       const regionKey = normalizeText(regionLabel) || 'sem-regiao';
 
       const region = regionMap.get(regionKey) || { label: regionLabel, total: 0, clients: new Map<string, number>() };
@@ -795,7 +868,7 @@ export function DashboardVendasPage() {
           .slice(0, 3),
       }))
       .sort((a, b) => b.total - a.total);
-  }, [filteredFaturamento]);
+  }, [baseCalculoScope, filteredFaturamento]);
 
   const sellerSlices = useMemo<SellerSlice[]>(() => {
     const sellerMap = new Map<string, { label: string; total: number; clients: Map<string, { key: string; label: string; total: number }> }>();
@@ -806,7 +879,7 @@ export function DashboardVendasPage() {
       const sellerKey = normalizeText(sellerLabel) || 'sem-vendedor';
       const clientLabel = getClientLabel(item);
       const clientKey = normalizeText(clientLabel) || 'sem-cliente';
-      const rowValue = toNumber(item?.Valor_Total ?? item?.valor_Total ?? item?.valorTotal ?? 0);
+      const rowValue = getBillingAmount(item, baseCalculoScope);
       const current = sellerMap.get(sellerKey) || { label: sellerLabel, total: 0, clients: new Map<string, { key: string; label: string; total: number }>() };
 
       current.total += rowValue;
@@ -828,7 +901,7 @@ export function DashboardVendasPage() {
           .slice(0, 3),
       }))
       .sort((a, b) => b.total - a.total);
-  }, [filteredFaturamento]);
+  }, [baseCalculoScope, filteredFaturamento]);
 
   const topClientsByBillingType = useMemo<TopClientByBillingType[]>(() => {
     const topClientMap = new Map<string, { client: string; billingType: string; total: number; topItems: Map<string, { label: string; description: string; total: number }> }>();
@@ -837,7 +910,7 @@ export function DashboardVendasPage() {
       const faturamentoItem = (rawItem ?? {}) as Record<string, any>;
       const client = getClientLabel(faturamentoItem);
       const billingType = getBillingTypeLabel(faturamentoItem);
-      const rowValue = toNumber(faturamentoItem?.Valor_Total ?? faturamentoItem?.valor_Total ?? faturamentoItem?.valorTotal ?? 0);
+      const rowValue = getBillingAmount(faturamentoItem, baseCalculoScope);
       const rowKey = `${normalizeText(billingType) || 'sem-tipo'}::${normalizeText(client) || 'sem-cliente'}`;
       const rowCurrent =
         topClientMap.get(rowKey) || {
@@ -857,9 +930,7 @@ export function DashboardVendasPage() {
           const label = getProductLabel(materialItem);
           const description = getProductLabel(materialItem);
           const key = normalizeText(label) || 'sem-produto';
-          const value = toNumber(
-            materialItem?.Valor_Total ?? materialItem?.valor_Total ?? materialItem?.valorTotal ?? materialItem?.Valor_Mercadoria ?? materialItem?.valor_Mercadoria ?? 0,
-          );
+          const value = getBillingAmount(materialItem, baseCalculoScope);
 
           const topItemCurrent = rowCurrent.topItems.get(key) || { label, description, total: 0 };
           topItemCurrent.total += value;
@@ -872,9 +943,7 @@ export function DashboardVendasPage() {
       const fallbackLabel = getProductLabel(faturamentoItem);
       const fallbackDescription = getProductLabel(faturamentoItem);
       const fallbackKey = normalizeText(fallbackLabel) || 'sem-produto';
-      const fallbackValue = toNumber(
-        faturamentoItem?.Valor_Total ?? faturamentoItem?.valor_Total ?? faturamentoItem?.valorTotal ?? faturamentoItem?.Valor_Mercadoria ?? faturamentoItem?.valor_Mercadoria ?? 0,
-      );
+      const fallbackValue = getBillingAmount(faturamentoItem, baseCalculoScope);
 
       const topItemCurrent = rowCurrent.topItems.get(fallbackKey) || { label: fallbackLabel, description: fallbackDescription, total: 0 };
       topItemCurrent.total += fallbackValue;
@@ -896,7 +965,7 @@ export function DashboardVendasPage() {
       }))
       .sort((a, b) => b.total - a.total)
       .slice(0, 10);
-  }, [filteredFaturamento]);
+  }, [baseCalculoScope, filteredFaturamento]);
 
   useEffect(() => {
     setExpandedTopClients((prev) => prev.filter((key) => topClientsByBillingType.some((item) => item.key === key)));
@@ -925,7 +994,7 @@ export function DashboardVendasPage() {
       const item = (rawItem ?? {}) as Record<string, any>;
       const cliente = getClientLabel(item);
       const regiao = getRegionLabel(item);
-      const valor = toNumber(item?.Valor_Total ?? item?.valor_Total ?? item?.valorTotal ?? 0);
+      const valor = getBillingAmount(item, baseCalculoScope);
       const key = normalizeText(cliente) || 'sem-cliente';
 
       const current = clientMap.get(key) || {
@@ -957,7 +1026,7 @@ export function DashboardVendasPage() {
         } as DashboardRow;
       })
       .sort((a, b) => Number(b.faturado ?? 0) - Number(a.faturado ?? 0));
-  }, [filteredAtraso, filteredFaturamento, filteredForecast]);
+  }, [baseCalculoScope, filteredAtraso, filteredFaturamento, filteredForecast]);
 
   const summaryMaterialsByClient = useMemo(() => {
     const materialsByClient = new Map<string, Map<string, { key: string; label: string; total: number }>>();
@@ -974,9 +1043,7 @@ export function DashboardVendasPage() {
           const material = (materialRaw ?? {}) as Record<string, any>;
           const label = getProductLabel(material);
           const key = normalizeText(label) || 'sem-produto';
-          const total = toNumber(
-            material?.Valor_Total ?? material?.valor_Total ?? material?.valorTotal ?? material?.Valor_Mercadoria ?? material?.valor_Mercadoria ?? 0,
-          );
+          const total = getBillingAmount(material, baseCalculoScope);
 
           const existing = current.get(key) || { key, label, total: 0 };
           existing.total += total;
@@ -985,7 +1052,7 @@ export function DashboardVendasPage() {
       } else {
         const fallbackLabel = getProductLabel(item);
         const fallbackKey = normalizeText(fallbackLabel) || 'sem-produto';
-        const fallbackTotal = toNumber(item?.Valor_Total ?? item?.valor_Total ?? item?.valorTotal ?? 0);
+        const fallbackTotal = getBillingAmount(item, baseCalculoScope);
         const existing = current.get(fallbackKey) || { key: fallbackKey, label: fallbackLabel, total: 0 };
         existing.total += fallbackTotal;
         current.set(fallbackKey, existing);
@@ -1000,7 +1067,7 @@ export function DashboardVendasPage() {
         Array.from(materialMap.values()).sort((a, b) => b.total - a.total),
       ]),
     );
-  }, [filteredFaturamento]);
+  }, [baseCalculoScope, filteredFaturamento]);
 
   const summaryColumns = useMemo<DashboardTableColumn[]>(() => {
     return [
@@ -1173,11 +1240,21 @@ export function DashboardVendasPage() {
         >
           <IoRefreshOutline size={18} />
         </button>
+
+        <button
+          type="button"
+          className="icon-button dashboard-help-trigger"
+          onClick={() => setHelpModalOpen(true)}
+          title="Entenda os critérios de cálculo do faturamento"
+          aria-label="Entender os critérios de cálculo do faturamento"
+        >
+          <IoHelpCircleOutline size={18} />
+        </button>
       </section>
 
       <section className="card dashboard-vendas-results">
         <div className="dashboard-vendas-controls-inline dashboard-vendas-results__actions">
-          <label className="list-layout-field list-layout-field--sm dashboard-field dashboard-vendas-scope-filter" aria-label="Filtrar destinatário">
+          <label className="list-layout-field list-layout-field--sm dashboard-field dashboard-vendas-scope-filter dashboard-vendas-scope-filter--wide" aria-label="Filtrar destinatário">
             <span>Destinatário</span>
             <SearchableSelect
               value={destinatarioScope}
@@ -1189,8 +1266,29 @@ export function DashboardVendasPage() {
             />
           </label>
 
-          <div className="dashboard-vendas-controls-inline__buttons">
-          </div>
+          <label className="list-layout-field list-layout-field--sm dashboard-field dashboard-vendas-scope-filter dashboard-vendas-scope-filter--wide" aria-label="Filtrar tipo de operação">
+            <span>Operação</span>
+            <SearchableSelect
+              value={operacaoScope}
+              onChange={(value) => setOperacaoScope(value as 'padrao' | 'somente_venda')}
+              options={operacaoOptions}
+              enableSearch={false}
+              searchPlaceholder="Pesquisar operação"
+              ariaLabel="Filtrar tipo de operação"
+            />
+          </label>
+
+          <label className="list-layout-field list-layout-field--sm dashboard-field dashboard-vendas-scope-filter dashboard-vendas-scope-filter--wide" aria-label="Selecionar base de cálculo">
+            <span>Base de cálculo</span>
+            <SearchableSelect
+              value={baseCalculoScope}
+              onChange={(value) => setBaseCalculoScope(value as BaseCalculoScope)}
+              options={baseCalculoOptions}
+              enableSearch={false}
+              searchPlaceholder="Selecionar base de cálculo"
+              ariaLabel="Selecionar base de cálculo"
+            />
+          </label>
         </div>
 
         <p className="dashboard-period-range">{`Período: ${appliedDataDe} - ${appliedDataAte}`}</p>
@@ -1219,8 +1317,8 @@ export function DashboardVendasPage() {
             <article className="card dashboard-chart-card dashboard-vendas-acumulado-card">
               <header className="dashboard-section-header dashboard-section-header--collapsible">
                 <div>
-                  <h2>Faturamento acumulado de clientes por mês</h2>
-                  <p>{`Total faturado acumulado de clientes (${String(faturamentoAcumuladoTipo).toLowerCase()}) no intervalo selecionado.`}</p>
+                  <h2>{destinatarioScope === 'clientes' ? 'Faturamento de clientes por mês' : 'Faturamento por mês'}</h2>
+                  <p>{`Total faturado (${String(faturamentoAcumuladoTipo).toLowerCase()}) no intervalo selecionado.`}</p>
                 </div>
               </header>
 
@@ -1635,6 +1733,107 @@ export function DashboardVendasPage() {
           </p>
         ) : null}
       </section>
+
+      {helpModalOpen ? (
+        <section
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="dashboard-vendas-help-title"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setHelpModalOpen(false);
+            }
+          }}
+        >
+          <article className="modal-card dashboard-vendas-help-modal">
+            <header className="modal-card__header">
+              <h2 id="dashboard-vendas-help-title">Como o faturamento é calculado</h2>
+              <ModalHeaderActions onClose={() => setHelpModalOpen(false)} />
+            </header>
+
+            <div className="dashboard-vendas-help-modal__body">
+              <p className="dashboard-vendas-help-modal__intro">
+                Os valores exibidos podem variar conforme a <strong>Base de cálculo</strong>, o filtro de{' '}
+                <strong>Operação</strong> e o perfil tributário das notas emitidas em cada empresa.
+              </p>
+
+              <section className="dashboard-vendas-help-modal__section">
+                <h3>1. Opções de Base de cálculo</h3>
+                <ul>
+                  <li>
+                    <strong>Com Impostos:</strong> soma <code>Quantidade × Valor Unitário</code> (arredondado
+                    por item), considerando os tributos embutidos no preço unitário. Não acrescenta IPI, ST ou
+                    despesas acessórias e não deduz descontos fiscais destacados no rodapé da NF (mesmo critério da
+                    opção <em>Com Imposto</em> dos relatórios de faturamento).
+                  </li>
+                  <li>
+                    <strong>Valor Faturado (NF):</strong> representa o total faturado na nota fiscal (
+                    <code>Mercadoria + IPI + ICMS ST/PIS ST/COFINS ST + Frete + Seguro + Outras Despesas - Descontos/Desonerações fiscais</code>
+                    ). Em empresas com IPI, frete destacado ou desonerações (como incentivos fiscais ou operações para
+                    ZFM/SUFRAMA), esse valor difere de <em>Com Impostos</em>; em empresas sem esses adicionais ou
+                    descontos, os dois tendem a coincidir.
+                  </li>
+                  <li>
+                    <strong>Sem Impostos:</strong> exibe o valor líquido das mercadorias, deduzindo ICMS, PIS e
+                    COFINS embutidos no preço dos itens (mesmo critério da opção <em>Sem Imposto</em>).
+                  </li>
+                </ul>
+              </section>
+
+              <section className="dashboard-vendas-help-modal__section">
+                <h3>2. O que mostram os cartões principais</h3>
+                <ul>
+                  <li>
+                    <strong>Faturamento total:</strong> segue a <em>Base de cálculo</em> e os filtros selecionados
+                    (<em>Destinatário</em> e <em>Operação</em>).
+                  </li>
+                  <li>
+                    <strong>Total mercadoria:</strong> sempre exibe a receita líquida das mercadorias (descontando
+                    ICMS, PIS e COFINS).
+                  </li>
+                  <li>
+                    <strong>Total de impostos:</strong> soma dos impostos e adicionais da operação (ICMS, PIS, COFINS,
+                    IPI, ST e despesas acessórias), deduzidas eventuais desonerações fiscais. Dependendo da composição
+                    tributária ou do volume de desonerações de uma empresa, esse saldo pode variar significativamente.
+                  </li>
+                </ul>
+              </section>
+
+              <section className="dashboard-vendas-help-modal__section">
+                <h3>3. Filtros de Operação e conferência com relatórios</h3>
+                <ul>
+                  <li>
+                    <strong>Operação &ldquo;Faturamento&rdquo;:</strong> considera todas as notas fiscais de saída
+                    válidas (não canceladas e não devolvidas) que geram movimentação financeira, desconsiderando notas
+                    de devolução e retorno não comercial.
+                  </li>
+                  <li>
+                    <strong>Operação &ldquo;Somente Venda&rdquo;:</strong> restringe a apuração apenas às notas fiscais
+                    com operação comercial de venda, desconsiderando remessas, retornos e demais movimentações não
+                    comerciais.
+                  </li>
+                  <li>
+                    Ao conferir com relatórios de faturamento (como o <em>Faturamento Mensal - Resumido</em>),
+                    certifique-se de que a opção marcada no relatório (<em>Com Imposto</em> ou <em>Sem Imposto</em>)
+                    corresponda à <em>Base de cálculo</em> selecionada aqui.
+                  </li>
+                </ul>
+              </section>
+            </div>
+
+            <footer className="modal-card__footer">
+              <button
+                type="button"
+                className="secondary-button modal-card__close"
+                onClick={() => setHelpModalOpen(false)}
+              >
+                Fechar
+              </button>
+            </footer>
+          </article>
+        </section>
+      ) : null}
     </main>
   );
 }
