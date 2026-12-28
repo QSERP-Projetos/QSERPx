@@ -251,6 +251,19 @@ export const useDynamicMenu = () => {
           }
         }
 
+        // Telas novas da Manutenção (ainda sem transacao obrigatoria no banco): quem já acessa o módulo enxerga todas
+        const manutencaoIndex = menusComDocumentos.findIndex((item) => item.id === 'manutencao' || item.transactionCode === 'MAN');
+        if (manutencaoIndex >= 0) {
+          const manutencaoMenu = menusComDocumentos[manutencaoIndex];
+          const faltantes = [
+            { title: 'Planejamento de Manutenção', transactionCode: 'MAN002' },
+            { title: 'Planos e Cadastros de Manutenção', transactionCode: 'MAN003' },
+            { title: 'Manutenção Rotineira', transactionCode: 'MAN004' },
+            { title: 'Consultas de Manutenção', transactionCode: 'MAN005' },
+          ].filter((novo) => !manutencaoMenu.subitems.some((sub) => String(sub.transactionCode || '').toUpperCase() === novo.transactionCode));
+          menusComDocumentos[manutencaoIndex] = { ...manutencaoMenu, subitems: [...manutencaoMenu.subitems, ...faltantes] };
+        }
+
         // Oculta a opção Almoxarifado (em desenvolvimento) e exibe o módulo Básico apenas com as transações permitidas
         const menusFiltrados = menusComDocumentos
           .map((menu) => ({

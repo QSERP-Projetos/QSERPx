@@ -4824,3 +4824,415 @@ select.module-input-error,
     flex-wrap: wrap;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Módulo Manutenção (Ordens, Planejamento, Planos, Rotineira e Consultas)
+--------------------------------------------------------------------------- */
+.manutencao-page .list-layout-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.manutencao-page .list-layout-panel > * {
+  flex: none;
+}
+
+.manutencao-page .list-layout-panel > .data-cards-region,
+.manutencao-page .list-layout-panel > .data-list {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.manutencao-page .list-layout-panel > .data-list {
+  overflow: auto;
+}
+
+.manutencao-page .data-list__status {
+  gap: 4px;
+}
+
+.manutencao-page .checkbox-field {
+  align-self: end;
+}
+
+.manutencao-page .searchable-select__control span {
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--color-text);
+}
+
+.manutencao-page .manutencao-ajuda {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.manutencao-page .manutencao-aviso {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--status-warning);
+}
+
+.manutencao-page .manutencao-quebra {
+  grid-column: 1 / -1;
+  height: 0;
+  margin-top: -12px;
+}
+
+.manutencao-page .manutencao-secoes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.manutencao-page .manutencao-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.manutencao-page .manutencao-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.manutencao-page .manutencao-resumo p {
+  margin-top: 4px;
+  font-size: 0.86rem;
+  color: var(--color-muted);
+}
+
+.manutencao-page .manutencao-resumo__selos {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.manutencao-page .manutencao-periodo {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+
+.manutencao-page .manutencao-dupla {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.manutencao-page :is(.manutencao-periodo, .manutencao-dupla, .manutencao-linha) label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  align-content: start;
+}
+
+.manutencao-page :is(.manutencao-periodo, .manutencao-dupla, .manutencao-linha) label > span:first-child {
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.manutencao-page :is(.manutencao-linha, .manutencao-dupla, .manutencao-tabela, .manutencao-periodo) input:not([type="checkbox"]):not(.search-input) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-input-bg);
+  color: var(--color-text);
+  font-size: 0.875rem;
+}
+
+.manutencao-page .manutencao-bloco {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 12px;
+}
+
+.manutencao-page .manutencao-bloco > header,
+.manutencao-page .manutencao-titulo-secao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.manutencao-page :is(.manutencao-bloco, .manutencao-titulo-secao) h3 {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-heading);
+}
+
+.manutencao-page .manutencao-bloco__acoes {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.manutencao-page .manutencao-linha {
+  display: grid;
+  gap: 8px 12px;
+  align-items: end;
+}
+
+.manutencao-page .manutencao-linha--material {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.6fr) minmax(0, 1fr) auto;
+}
+
+.manutencao-page .manutencao-linha--ident {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1.4fr) auto;
+}
+
+.manutencao-page .manutencao-linha--ident > .icon-button {
+  grid-column: 4;
+}
+
+.manutencao-page .manutencao-linha--plano {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) minmax(0, 0.7fr) auto;
+}
+
+.manutencao-page .manutencao-linha--requisicao {
+  grid-template-columns: minmax(0, 3fr) minmax(0, 1fr) auto;
+}
+
+.manutencao-page .manutencao-anexar {
+  position: relative;
+  cursor: pointer;
+}
+
+.manutencao-page .manutencao-anexar input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.manutencao-page .manutencao-anexar:focus-within {
+  box-shadow: var(--focus-ring);
+}
+
+.manutencao-page .manutencao-arquivo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.manutencao-page .manutencao-item-plano {
+  background: var(--color-surface-alt);
+}
+
+.manutencao-page .manutencao-selecao {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 12px;
+  background: var(--color-surface-alt);
+  font-size: 0.86rem;
+}
+
+.manutencao-page .manutencao-selecao > span {
+  flex: 1 1 auto;
+}
+
+.manutencao-page .manutencao-marcar-todas {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.manutencao-page input[type="checkbox"],
+.manutencao-page input[type="radio"] {
+  accent-color: var(--color-primary);
+}
+
+.manutencao-page .manutencao-tabela {
+  min-width: 720px;
+}
+
+.manutencao-page .manutencao-tabela td {
+  font-size: 0.86rem;
+}
+
+.manutencao-page .manutencao-tabela small {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-muted);
+}
+
+.manutencao-page .manutencao-tabela small.manutencao-aviso {
+  color: var(--status-warning);
+}
+
+.manutencao-page .manutencao-tabela .manutencao-num,
+.manutencao-page .manutencao-tabela .manutencao-num input {
+  text-align: right;
+}
+
+.manutencao-page .manutencao-consumo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.manutencao-page .manutencao-barra {
+  --barra: var(--status-success);
+  appearance: none;
+  width: 88px;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--color-border-soft);
+}
+
+.manutencao-page .manutencao-barra::-webkit-progress-bar {
+  background: var(--color-border-soft);
+}
+
+.manutencao-page .manutencao-barra::-webkit-progress-value {
+  background: var(--barra);
+}
+
+.manutencao-page .manutencao-barra::-moz-progress-bar {
+  background: var(--barra);
+}
+
+.manutencao-page .manutencao-barra--warning {
+  --barra: var(--status-warning);
+}
+
+.manutencao-page .manutencao-barra--danger {
+  --barra: var(--status-danger);
+}
+
+.manutencao-page .manutencao-turnos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+}
+
+.manutencao-page .manutencao-parametros {
+  max-width: 720px;
+}
+
+.manutencao-page .manutencao-checagem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.manutencao-page .manutencao-checagem p {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.manutencao-page .manutencao-escolha {
+  display: inline-flex;
+  gap: 16px;
+}
+
+.manutencao-page .manutencao-escolha label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.manutencao-page .manutencao-totais {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.manutencao-page .manutencao-totais > div {
+  padding: 12px 16px;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 12px;
+}
+
+.manutencao-page .manutencao-totais dt {
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+
+.manutencao-page .manutencao-totais dd {
+  margin: 4px 0 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--color-heading);
+}
+
+@media (max-width: 768px) {
+  .manutencao-page .manutencao-filtros {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .manutencao-page .manutencao-filtros > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .manutencao-page :is(.manutencao-periodo, .manutencao-turnos) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .manutencao-page .manutencao-linha {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--color-border-soft);
+  }
+
+  .manutencao-page .manutencao-linha > :not(:last-child) {
+    grid-column: 1 / -1;
+  }
+
+  .manutencao-page .manutencao-linha > :nth-last-child(2) {
+    grid-column: 1;
+  }
+
+  .manutencao-page .manutencao-linha--ident > .icon-button {
+    grid-column: 2;
+  }
+
+  .manutencao-page .manutencao-totais {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+
+.manutencao-page .manutencao-tabela .date-picker {
+  min-width: 148px;
+}
+
+.manutencao-page .manutencao-tabela .time-picker {
+  min-width: 104px;
+}

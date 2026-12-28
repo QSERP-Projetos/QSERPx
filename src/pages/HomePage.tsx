@@ -124,6 +124,10 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
     DOC004: ROUTES.fiscalRecebimento,
     FIS001: ROUTES.fiscalAliquotasLote,
     MAN001: ROUTES.manutencaoOrdens,
+    MAN002: ROUTES.manutencaoPlanejamento,
+    MAN003: ROUTES.manutencaoPlanos,
+    MAN004: ROUTES.manutencaoRotineira,
+    MAN005: ROUTES.manutencaoConsultas,
   };
 
   const dashboardRouteByTitle =

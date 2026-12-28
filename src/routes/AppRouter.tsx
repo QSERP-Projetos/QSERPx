@@ -33,6 +33,10 @@ import { UsuariosPage } from '../features/seguranca/pages/UsuariosPage';
 import { ParametrosGeraisPage } from '../features/seguranca/pages/ParametrosGeraisPage';
 import { HistoricoAlteracoesPage } from '../features/seguranca/pages/HistoricoAlteracoesPage';
 import { OrdensManutencaoPage } from '../features/manutencao/pages/OrdensManutencaoPage';
+import { PlanejamentoManutencaoPage } from '../features/manutencao/pages/PlanejamentoManutencaoPage';
+import { PlanosManutencaoPage } from '../features/manutencao/pages/PlanosManutencaoPage';
+import { ManutencaoRotineiraPage } from '../features/manutencao/pages/ManutencaoRotineiraPage';
+import { ConsultasManutencaoPage } from '../features/manutencao/pages/ConsultasManutencaoPage';
 import { FichaInspecaoProcessoPage } from '../features/qualidade/pages/FichaInspecaoProcessoPage';
 import { FichaInspecaoRecebimentoPage } from '../features/qualidade/pages/FichaInspecaoRecebimentoPage';
 import { ContasReceberPage } from '../features/financeiro/pages/ContasReceberPage';
@@ -138,6 +142,10 @@ export function AppRouter() {
           <Route path={ROUTES.segurancaParametrosGerais} element={<ParametrosGeraisPage />} />
           <Route path={ROUTES.segurancaHistoricoAlteracoes} element={<HistoricoAlteracoesPage />} />
           <Route path={ROUTES.manutencaoOrdens} element={<OrdensManutencaoPage />} />
+          <Route path={ROUTES.manutencaoPlanejamento} element={<PlanejamentoManutencaoPage />} />
+          <Route path={ROUTES.manutencaoPlanos} element={<PlanosManutencaoPage />} />
+          <Route path={ROUTES.manutencaoRotineira} element={<ManutencaoRotineiraPage />} />
+          <Route path={ROUTES.manutencaoConsultas} element={<ConsultasManutencaoPage />} />
           <Route path={ROUTES.qualidadeFichaProcesso} element={<FichaInspecaoProcessoPage />} />
           <Route path={ROUTES.qualidadeFichaRecebimento} element={<FichaInspecaoRecebimentoPage />} />
           <Route path={ROUTES.financeiroContasReceber} element={<ContasReceberPage />} />
