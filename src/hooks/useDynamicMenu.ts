@@ -218,6 +218,25 @@ export const useDynamicMenu = () => {
           }
         }
 
+        // Custo ainda não tem transações no banco e mexe no custo médio: até serem cadastradas (CUS001 a CUS005), só administrador vê
+        if (nivel >= 9) {
+          const telas = [
+            { title: 'Análise de Custo', transactionCode: 'CUS001' },
+            { title: 'Taxas e Parâmetros de Custo', transactionCode: 'CUS002' },
+            { title: 'Processos de Importação', transactionCode: 'CUS003' },
+            { title: 'Custo do Estoque', transactionCode: 'CUS004' },
+            { title: 'Consultas de Custo', transactionCode: 'CUS005' },
+          ];
+          const indice = menusComDocumentos.findIndex((item) => item.id === 'custo' || item.transactionCode === 'CST' || item.transactionCode === 'CUS');
+          if (indice >= 0) {
+            const atual = menusComDocumentos[indice];
+            const faltantes = telas.filter((nova) => !atual.subitems.some((sub) => String(sub.transactionCode || '').toUpperCase() === nova.transactionCode));
+            menusComDocumentos[indice] = { ...atual, subitems: [...atual.subitems, ...faltantes] };
+          } else {
+            menusComDocumentos.push({ id: 'custo', title: 'Custo', icon: 'cash-outline', transactionCode: 'CST', subitems: telas });
+          }
+        }
+
         // Garante subitem Recebimento em Documentos Fiscais (ainda sem transacao obrigatoria no banco)
         const docIndex = menusComDocumentos.findIndex(
           (item) => item.id === 'documentos-fiscais' || item.transactionCode === 'DOC',

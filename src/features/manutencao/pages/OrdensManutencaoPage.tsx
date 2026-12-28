@@ -17,12 +17,13 @@ import {
   type AcaoOrdemManut,
   type OrdemManutLinha,
 } from '../../../services/manutencaoApi';
-import { Abas, BotaoLinha, BotaoTopo, ConfirmacaoPopup, EstadoLista, PaginaManutencao, TopoLista, type Confirmacao } from '../components/ManutencaoUi';
+import { Abas, BotaoLinha, BotaoTopo, ConfirmacaoPopup, EstadoLista, PaginaModulo, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 import { NovaOrdemModal } from '../components/NovaOrdemModal';
 import { OrdemManutencaoModal } from '../components/OrdemManutencaoModal';
 import { useManutencaoApoio } from '../hooks/useManutencaoApoio';
-import { useOrdenacao } from '../hooks/useOrdenacao';
-import { SITUACOES_ORDEM, instante, juntarDataHora, mensagemErro, numeroOM, opcoesEquipamentos, opcoesTecnicos, validarPeriodo } from '../utils/manutencaoUtils';
+import { useOrdenacao } from '../../../hooks/useOrdenacao';
+import { instante, juntarDataHora, mensagemErro, validarPeriodo } from '../../../utils/moduloUtils';
+import { SITUACOES_ORDEM, numeroOM, opcoesEquipamentos, opcoesTecnicos } from '../utils/manutencaoUtils';
 
 type AbaLista = '' | 'C' | 'P';
 const ABAS = [
@@ -139,7 +140,7 @@ export function OrdensManutencaoPage() {
   };
 
   return (
-    <PaginaManutencao titulo="Ordens de Manutenção" descricao="Abertura, apontamento e encerramento de ordens em um só lugar.">
+    <PaginaModulo titulo="Ordens de Manutenção" descricao="Abertura, apontamento e encerramento de ordens em um só lugar.">
       <section className="clientes-panel list-layout-panel">
         <Abas abas={ABAS} ativa={aba} onChange={setAba} rotulo="Tipo de manutenção" />
         <TopoLista titulo="Total de ordens" resumo={`${visiveis.length} encontradas`}>
@@ -273,6 +274,6 @@ export function OrdensManutencaoPage() {
         <OrdemManutencaoModal key={selecionada} numOrdem={selecionada} apoio={apoio} onClose={fechar} onAlterada={() => void carregar()} onImprimir={imprimir} />
       ) : null}
       <ConfirmacaoPopup dados={confirmacao} onClose={() => setConfirmacao(null)} />
-    </PaginaManutencao>
+    </PaginaModulo>
   );
 }

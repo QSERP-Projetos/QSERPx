@@ -15,9 +15,10 @@ import {
   type PlanoManutDetalhe,
   type PlanoManutLinha,
 } from '../../../services/manutencaoApi';
-import { useOrdenacao } from '../hooks/useOrdenacao';
-import { mensagemErro, numero, opcoesMateriaisMaquina, opcoesTipos } from '../utils/manutencaoUtils';
-import { BotaoLinha, BotaoTopo, ConfirmacaoPopup, EstadoLista, Popup, TopoLista, type Confirmacao } from './ManutencaoUi';
+import { useOrdenacao } from '../../../hooks/useOrdenacao';
+import { mensagemErro, numero } from '../../../utils/moduloUtils';
+import { opcoesMateriaisMaquina, opcoesTipos } from '../utils/manutencaoUtils';
+import { BotaoLinha, BotaoTopo, ConfirmacaoPopup, EstadoLista, Popup, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 import { PlanoModal } from './PlanoModal';
 
 type Campo = 'maquina' | 'tipo' | 'plano';
@@ -129,7 +130,7 @@ export function PlanosTab({ apoio }: { apoio: ApoioManut }) {
             direction={direcao}
             onSort={ordenar}
           >
-            <label className="manutencao-marcar-todas">
+            <label className="modulo-marcar-todas">
               <input type="checkbox" checked={verInativos} onChange={(e) => setVerInativos(e.target.checked)} />
               <span>Mostrar inativos</span>
             </label>
@@ -230,7 +231,7 @@ function DuplicarModal({ apoio, plano, onClose, onDuplicado }: { apoio: ApoioMan
 
   return (
     <Popup titulo={`Duplicar plano ${plano.num_Plano}`} onClose={onClose} disabled={salvando}>
-      <p className="manutencao-ajuda">A cópia é criada em elaboração e abre em seguida para revisão.</p>
+      <p className="modulo-ajuda">A cópia é criada em elaboração e abre em seguida para revisão.</p>
       <div className="form-grid-3">
         <label className="form-grid-3__span2">
           <span>Para o material *</span>

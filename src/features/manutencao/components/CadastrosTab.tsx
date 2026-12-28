@@ -21,8 +21,9 @@ import {
   type TipoPlanoManut,
 } from '../../../services/manutencaoApi';
 import { filterListByTerm } from '../../../utils/filterListByTerm';
-import { TIPOS_ATIVIDADE, mensagemErro, rotulo, type Opcao } from '../utils/manutencaoUtils';
-import { BotaoLinha, BotaoTopo, CampoMarcar, ConfirmacaoPopup, EstadoLista, Popup, TopoLista, type Confirmacao } from './ManutencaoUi';
+import { mensagemErro, rotulo, type Opcao } from '../../../utils/moduloUtils';
+import { TIPOS_ATIVIDADE } from '../utils/manutencaoUtils';
+import { BotaoLinha, BotaoTopo, CampoMarcar, ConfirmacaoPopup, EstadoLista, Popup, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 
 export type TipoCadastro = 'tipos' | 'atividades' | 'motivos';
 
@@ -367,13 +368,13 @@ export function ParametrosTab({ apoio, recarregar }: { apoio: ApoioManut; recarr
   };
 
   return (
-    <form className="module-form manutencao-parametros" onSubmit={(e) => void salvar(e)} noValidate>
+    <form className="module-form modulo-parametros" onSubmit={(e) => void salvar(e)} noValidate>
       <div className="form-grid-3">
         <CampoMarcar full rotulo="Dividir o período da manutenção rotineira entre os itens" checked={form.ratear_Periodo} onChange={(v) => setForm((f) => ({ ...f, ratear_Periodo: v }))} />
         <CampoMarcar full rotulo="Informar os créditos de uso ao finalizar ordem planejada" checked={form.validacao_Credito_Uso} onChange={(v) => setForm((f) => ({ ...f, validacao_Credito_Uso: v }))} />
         <CampoMarcar full rotulo="Exigir separação do material antes do apontamento" checked={form.separar_Material} onChange={(v) => setForm((f) => ({ ...f, separar_Material: v }))} />
       </div>
-      <div className="manutencao-acoes">
+      <div className="modulo-acoes">
         <button type="submit" className="primary-button" disabled={salvando}>
           {salvando ? 'Salvando...' : 'Salvar'}
         </button>

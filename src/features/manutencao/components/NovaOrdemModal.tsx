@@ -5,8 +5,9 @@ import { SearchableSelect } from '../../../components/SearchableSelect';
 import { useToast } from '../../../contexts/ToastContext';
 import { REQUIRED_FIELDS_MESSAGE, useRequiredFields } from '../../../hooks/useRequiredFields';
 import { abrirOrdemManut, listarPlanosDaMaquina, type ApoioManut, type PlanoDaMaquina } from '../../../services/manutencaoApi';
-import { PRIORIDADES, SELECIONE, hoje, horaAtual, mensagemErro, numeroOM, opcoesEquipamentos } from '../utils/manutencaoUtils';
-import { Abas, CampoMarcar, Popup } from './ManutencaoUi';
+import { SELECIONE, hoje, horaAtual, mensagemErro } from '../../../utils/moduloUtils';
+import { PRIORIDADES, numeroOM, opcoesEquipamentos } from '../utils/manutencaoUtils';
+import { Abas, CampoMarcar, Popup } from '../../../components/ModuloUi';
 
 type Modo = 'solicitacao' | 'nao_planejada' | 'planejada';
 
@@ -108,7 +109,7 @@ export function NovaOrdemModal({ apoio, onClose, onAberta }: { apoio: ApoioManut
         }}
       />
       <form className="module-form" onSubmit={(e) => void salvar(e)} noValidate>
-        <p className="manutencao-ajuda">{EXPLICACAO[modo]}</p>
+        <p className="modulo-ajuda">{EXPLICACAO[modo]}</p>
         <div className="form-grid-3">
           <label className="form-grid-3__full">
             <span>Máquina ou equipamento *</span>
@@ -122,7 +123,7 @@ export function NovaOrdemModal({ apoio, onClose, onAberta }: { apoio: ApoioManut
             />
             {obrig.error(form.numIdent)}
             {maquina && maquina.situacao_Uso !== 0 ? (
-              <small className="manutencao-aviso">{`Situação atual da máquina: ${maquina.descricao_Situacao_Uso}.`}</small>
+              <small className="modulo-aviso">{`Situação atual da máquina: ${maquina.descricao_Situacao_Uso}.`}</small>
             ) : null}
           </label>
 
@@ -160,7 +161,7 @@ export function NovaOrdemModal({ apoio, onClose, onAberta }: { apoio: ApoioManut
 
           {modo === 'planejada' ? (
             <>
-              <span className="manutencao-quebra" />
+              <span className="modulo-quebra" />
               <label>
                 <span>Previsão início *</span>
                 <CustomDatePicker className={obrig.wrapperClass(form.dataPrevisao)} value={form.dataPrevisao} onChange={(v) => mudar({ dataPrevisao: v })} />

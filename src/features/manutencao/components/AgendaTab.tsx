@@ -22,9 +22,10 @@ import {
   type ApoioManut,
   type MaterialPrevisto,
 } from '../../../services/manutencaoApi';
-import { useOrdenacao } from '../hooks/useOrdenacao';
-import { hoje, instante, juntarDataHora, mensagemErro, numero, numeroOM, opcoesTipos, validarPeriodo } from '../utils/manutencaoUtils';
-import { BotaoLinha, BotaoTopo, CampoMarcar, ConfirmacaoPopup, EstadoLista, Popup, TopoLista, type Confirmacao } from './ManutencaoUi';
+import { useOrdenacao } from '../../../hooks/useOrdenacao';
+import { hoje, instante, juntarDataHora, mensagemErro, numero, validarPeriodo } from '../../../utils/moduloUtils';
+import { numeroOM, opcoesTipos } from '../utils/manutencaoUtils';
+import { BotaoLinha, BotaoTopo, CampoMarcar, ConfirmacaoPopup, EstadoLista, Popup, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 
 type Campo = 'data' | 'maquina' | 'plano';
 const CAMPOS: Record<Campo, (a: AgendaLinha) => string | number> = {
@@ -109,7 +110,7 @@ export function AgendaTab({ apoio }: { apoio: ApoioManut }) {
       </TopoLista>
 
       {selecionadas.length ? (
-        <div className="manutencao-selecao">
+        <div className="modulo-selecao">
           <span>{selecionadas.length === 1 ? `${selecionadas.length} agenda selecionada` : `${selecionadas.length} agendas selecionadas`}</span>
           <button type="button" className="primary-button" onClick={() => setGerando(true)}>
             Gerar ordens
@@ -132,7 +133,7 @@ export function AgendaTab({ apoio }: { apoio: ApoioManut }) {
             direction={direcao}
             onSort={ordenar}
           >
-            <label className="manutencao-marcar-todas">
+            <label className="modulo-marcar-todas">
               <input type="checkbox" checked={todas} onChange={() => setMarcadas(todas ? new Set() : new Set(visiveis.map(chave)))} />
               <span>Selecionar todas</span>
             </label>
@@ -283,7 +284,7 @@ function CalcularAgendaModal({ apoio, onClose, onConfirmada }: { apoio: ApoioMan
 
   return (
     <Popup titulo="Calcular agenda" onClose={onClose} disabled={Boolean(ocupado)}>
-      <p className="manutencao-ajuda">A data sai do saldo de créditos de uso de cada máquina e do dia preferido do tipo de plano.</p>
+      <p className="modulo-ajuda">A data sai do saldo de créditos de uso de cada máquina e do dia preferido do tipo de plano.</p>
       <div className="form-grid-3">
         <label>
           <span>Data início *</span>
@@ -299,7 +300,7 @@ function CalcularAgendaModal({ apoio, onClose, onConfirmada }: { apoio: ApoioMan
         </label>
       </div>
       {avisos.map((aviso) => (
-        <p key={aviso} className="manutencao-aviso">
+        <p key={aviso} className="modulo-aviso">
           {aviso}
         </p>
       ))}
@@ -309,7 +310,7 @@ function CalcularAgendaModal({ apoio, onClose, onConfirmada }: { apoio: ApoioMan
         ) : (
           <>
             <div className="table-scroll">
-              <table className="clientes-table manutencao-tabela">
+              <table className="clientes-table modulo-tabela">
                 <thead>
                   <tr>
                     <th aria-label="Selecionar" />
@@ -347,7 +348,7 @@ function CalcularAgendaModal({ apoio, onClose, onConfirmada }: { apoio: ApoioMan
                         </td>
                         <td>
                           {a.descricao_Plano}
-                          {a.ordens_Abertas.length ? <small className="manutencao-aviso">{`Já existe a OM ${a.ordens_Abertas.map(numeroOM).join(', ')} em aberto.`}</small> : null}
+                          {a.ordens_Abertas.length ? <small className="modulo-aviso">{`Já existe a OM ${a.ordens_Abertas.map(numeroOM).join(', ')} em aberto.`}</small> : null}
                           {a.datas_Agendadas.length ? <small>{`Já agendada para ${a.datas_Agendadas.join(', ')}.`}</small> : null}
                         </td>
                         <td>
@@ -447,15 +448,15 @@ function GerarOrdensModal({ agendas, onClose, onGeradas }: { agendas: AgendaLinh
           <div className="form-grid-3">
             <CampoMarcar full rotulo="Gerar requisição dos materiais previstos" checked={requisitar} onChange={setRequisitar} />
           </div>
-          <p className="manutencao-ajuda">O que tem saldo vira requisição de material; o que falta vira requisição de compra.</p>
+          <p className="modulo-ajuda">O que tem saldo vira requisição de material; o que falta vira requisição de compra.</p>
           <div className="table-scroll">
-            <table className="clientes-table manutencao-tabela">
+            <table className="clientes-table modulo-tabela">
               <thead>
                 <tr>
                   <th>Material</th>
-                  <th className="manutencao-num">Disponível</th>
-                  <th className="manutencao-num">Previsto</th>
-                  <th className="manutencao-num">Requisitar</th>
+                  <th className="modulo-num">Disponível</th>
+                  <th className="modulo-num">Previsto</th>
+                  <th className="modulo-num">Requisitar</th>
                 </tr>
               </thead>
               <tbody>
@@ -465,9 +466,9 @@ function GerarOrdensModal({ agendas, onClose, onGeradas }: { agendas: AgendaLinh
                       <strong>{m.codigo_Material}</strong>
                       <small>{m.descricao_Portug}</small>
                     </td>
-                    <td className="manutencao-num">{`${numero(m.qtd_Disponivel)} ${m.unid_Medida ?? ''}`}</td>
-                    <td className="manutencao-num">{`${numero(m.qtd_Total_Planos)} ${m.unid_Medida ?? ''}`}</td>
-                    <td className="manutencao-num">
+                    <td className="modulo-num">{`${numero(m.qtd_Disponivel)} ${m.unid_Medida ?? ''}`}</td>
+                    <td className="modulo-num">{`${numero(m.qtd_Total_Planos)} ${m.unid_Medida ?? ''}`}</td>
+                    <td className="modulo-num">
                       <DecimalInput
                         value={m.quantidade}
                         decimals={3}
@@ -517,7 +518,7 @@ function EditarAgendaModal({ agenda, onClose, onSalva }: { agenda: AgendaLinha; 
   return (
     <Popup titulo="Alterar agenda" onClose={onClose} disabled={salvando}>
       <p>{`${agenda.num_Ident} - ${agenda.descricao_Plano}`}</p>
-      <div className="manutencao-periodo">
+      <div className="modulo-periodo">
         <label>
           <span>Data início *</span>
           <CustomDatePicker value={form.data_De} onChange={(v) => setForm((f) => ({ ...f, data_De: v }))} />

@@ -1,6 +1,6 @@
 import apiManager, { ApiCallType } from './apiManager';
 import { GlobalConfig } from './globalConfig';
-import { getApiErrorMessage } from '../utils/getApiErrorMessage';
+import { chamar, type Mensagem } from './moduloApi';
 
 /** API do módulo de manutenção. Datas trafegam em dd/MM/yyyy e horas em HH:mm. */
 
@@ -424,35 +424,6 @@ export type IndicadorManut = {
   mtbf: number;
   mttr: number;
 };
-
-type Metodo = 'GET' | 'POST' | 'PUT' | 'DELETE';
-type Mensagem = { message: string };
-
-async function chamar<T>(metodo: Metodo, caminho: string, erro: string, dados: Record<string, unknown> = {}): Promise<T> {
-  const baseUrl = GlobalConfig.getBaseUrl().replace(/\/+$/, '');
-  const token = GlobalConfig.getJwToken();
-  const codigoEmpresa = Number(GlobalConfig.getCodEmpresa() || 0);
-  if (!baseUrl || !token || !codigoEmpresa) throw new Error('Informações de sessão não encontradas.');
-
-  const sessao = { codigo_Empresa: codigoEmpresa, usuario: GlobalConfig.getUsuario() || '' };
-  const naUrl = metodo === 'GET' || metodo === 'DELETE';
-  const params: Record<string, unknown> = {};
-  if (naUrl) {
-    Object.entries({ ...sessao, ...dados }).forEach(([chave, valor]) => {
-      if (valor !== undefined && valor !== null && valor !== '') params[chave] = valor;
-    });
-  }
-  const resp = await apiManager.makeApiCall<T>(
-    `${baseUrl}/api/v1/${caminho}`,
-    ApiCallType[metodo],
-    { Authorization: `Bearer ${token}` },
-    params,
-    naUrl ? null : { ...dados, ...sessao },
-    { timeoutMs: 120000 },
-  );
-  if (!resp.succeeded) throw new Error(getApiErrorMessage({ ...resp, jsonBody: resp.jsonBody?.message ? { message: resp.jsonBody.message } : resp.jsonBody }, erro));
-  return resp.data;
-}
 
 export const obterApoioManut = () => chamar<ApoioManut>('GET', 'Manutencao/Apoio', 'Erro ao carregar os cadastros da manutenção.');
 export const pesquisarMateriaisManut = (termo: string) => chamar<MaterialManut[]>('GET', 'Manutencao/Materiais', 'Erro ao pesquisar materiais.', { termo });

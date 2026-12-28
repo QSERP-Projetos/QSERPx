@@ -21,9 +21,10 @@ import {
   type MovimentoCredito,
   type UsoIdent,
 } from '../../../services/manutencaoApi';
-import { useOrdenacao } from '../hooks/useOrdenacao';
-import { SELECIONE, TIPOS_CREDITO, hoje, horaAtual, instante, juntarDataHora, mensagemErro, numero, opcoesEquipamentos, opcoesMateriaisMaquina, opcoesTipos, rotulo, validarPeriodo } from '../utils/manutencaoUtils';
-import { Abas, BotaoLinha, BotaoTopo, ConfirmacaoPopup, EstadoLista, Popup, TopoLista, type Confirmacao } from './ManutencaoUi';
+import { useOrdenacao } from '../../../hooks/useOrdenacao';
+import { SELECIONE, hoje, horaAtual, instante, juntarDataHora, mensagemErro, numero, rotulo, validarPeriodo } from '../../../utils/moduloUtils';
+import { TIPOS_CREDITO, opcoesEquipamentos, opcoesMateriaisMaquina, opcoesTipos } from '../utils/manutencaoUtils';
+import { Abas, BotaoLinha, BotaoTopo, ConfirmacaoPopup, EstadoLista, Popup, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 
 type Campo = 'gasto' | 'maquina' | 'previsao';
 const CAMPOS: Record<Campo, (c: CreditoMonitor) => string | number> = {
@@ -96,7 +97,7 @@ export function CreditosTab({ apoio }: { apoio: ApoioManut }) {
                 ]}
                 status={
                   <>
-                    <progress className={`manutencao-barra manutencao-barra--${faixa(c.perc_Gasto)}`} max={100} value={Math.min(100, c.perc_Gasto)} aria-label={`Consumo da máquina ${c.num_Ident}`} />
+                    <progress className={`modulo-barra modulo-barra--${faixa(c.perc_Gasto)}`} max={100} value={Math.min(100, c.perc_Gasto)} aria-label={`Consumo da máquina ${c.num_Ident}`} />
                     <StatusBadge tone={faixa(c.perc_Gasto)}>{`${numero(c.perc_Gasto, 0)}%`}</StatusBadge>
                   </>
                 }
@@ -191,7 +192,7 @@ function ApontarUsoModal({ apoio, inicial, pedeQuantidade, onClose, onGravado }:
             {obrig.error(form.ident)}
           </label>
         </div>
-        <div className="manutencao-periodo">
+        <div className="modulo-periodo">
           <label>
             <span>Data início *</span>
             <CustomDatePicker className={obrig.wrapperClass(form.dataInicio)} value={form.dataInicio} onChange={(v) => mudar({ dataInicio: v })} />
@@ -316,18 +317,18 @@ function AlterarCreditosModal({ apoio, inicial, onClose, onSalvo }: { apoio: Apo
           <p className="module-empty">Nenhuma máquina liberada encontrada para esse material.</p>
         ) : (
           <>
-            <p className="manutencao-ajuda">Mudar a forma de contar ou os créditos por unidade zera o consumo já registrado.</p>
+            <p className="modulo-ajuda">Mudar a forma de contar ou os créditos por unidade zera o consumo já registrado.</p>
             <div className="table-scroll">
-              <table className="clientes-table manutencao-tabela">
+              <table className="clientes-table modulo-tabela">
                 <thead>
                   <tr>
                     <th aria-label="Selecionar" />
                     <th>Máquina</th>
                     <th>Conta por</th>
-                    <th className="manutencao-num">Créditos por unidade</th>
-                    <th className="manutencao-num">Créditos iniciais</th>
+                    <th className="modulo-num">Créditos por unidade</th>
+                    <th className="modulo-num">Créditos iniciais</th>
                     <th>Data inicial</th>
-                    <th className="manutencao-num">Usados</th>
+                    <th className="modulo-num">Usados</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -342,16 +343,16 @@ function AlterarCreditosModal({ apoio, inicial, onClose, onSalvo }: { apoio: Apo
                       <td>
                         <SearchableSelect value={l.tipo} onChange={(v) => mudar(l.ident, { tipo: v })} options={TIPOS_CREDITO} enableSearch={false} ariaLabel="Conta por" />
                       </td>
-                      <td className="manutencao-num">
+                      <td className="modulo-num">
                         <input inputMode="numeric" aria-label="Créditos por unidade" value={l.porUnidade} onChange={(e) => mudar(l.ident, { porUnidade: e.target.value.replace(/\D/g, '') })} />
                       </td>
-                      <td className="manutencao-num">
+                      <td className="modulo-num">
                         <input inputMode="numeric" aria-label="Créditos iniciais" value={l.inicial} onChange={(e) => mudar(l.ident, { inicial: e.target.value.replace(/\D/g, '') })} />
                       </td>
                       <td>
                         <CustomDatePicker value={l.data} onChange={(v) => mudar(l.ident, { data: v })} />
                       </td>
-                      <td className="manutencao-num">{numero(l.gasto, 0)}</td>
+                      <td className="modulo-num">{numero(l.gasto, 0)}</td>
                     </tr>
                   ))}
                 </tbody>

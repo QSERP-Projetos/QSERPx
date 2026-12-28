@@ -40,6 +40,11 @@ import { ConsultasManutencaoPage } from '../features/manutencao/pages/ConsultasM
 import { FichaInspecaoProcessoPage } from '../features/qualidade/pages/FichaInspecaoProcessoPage';
 import { FichaInspecaoRecebimentoPage } from '../features/qualidade/pages/FichaInspecaoRecebimentoPage';
 import { ContasReceberPage } from '../features/financeiro/pages/ContasReceberPage';
+import { AnalisesCustoPage } from '../features/custo/pages/AnalisesCustoPage';
+import { TaxasCustoPage } from '../features/custo/pages/TaxasCustoPage';
+import { ImportacaoCustoPage } from '../features/custo/pages/ImportacaoCustoPage';
+import { EstoqueCustoPage } from '../features/custo/pages/EstoqueCustoPage';
+import { ConsultasCustoPage } from '../features/custo/pages/ConsultasCustoPage';
 import { QsAtualizaPage } from '../features/qs-atualiza/pages/QsAtualizaPage';
 import { VersoesPage } from '../features/qs-atualiza/pages/VersoesPage';
 import { ImpressorasPage } from '../features/configuracoes/pages/ImpressorasPage';
@@ -149,6 +154,11 @@ export function AppRouter() {
           <Route path={ROUTES.qualidadeFichaProcesso} element={<FichaInspecaoProcessoPage />} />
           <Route path={ROUTES.qualidadeFichaRecebimento} element={<FichaInspecaoRecebimentoPage />} />
           <Route path={ROUTES.financeiroContasReceber} element={<ContasReceberPage />} />
+          <Route path={ROUTES.custoAnalises} element={<AnalisesCustoPage />} />
+          <Route path={ROUTES.custoTaxas} element={<TaxasCustoPage />} />
+          <Route path={ROUTES.custoImportacao} element={<ImportacaoCustoPage />} />
+          <Route path={ROUTES.custoEstoque} element={<EstoqueCustoPage />} />
+          <Route path={ROUTES.custoConsultas} element={<ConsultasCustoPage />} />
           <Route path={ROUTES.qsAtualiza} element={<QsAtualizaPage />} />
           <Route path={ROUTES.qsAtualizaVersoes} element={<VersoesPage />} />
           <Route path={ROUTES.impressoras} element={<ImpressorasPage />} />

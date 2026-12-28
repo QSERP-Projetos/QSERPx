@@ -18,10 +18,11 @@ import {
   type RotineiraItens,
   type RotineiraLinha,
 } from '../../../services/manutencaoApi';
-import { BotaoLinha, BotaoTopo, CampoLeitura, ConfirmacaoPopup, EstadoLista, PaginaManutencao, Popup, TopoLista, type Confirmacao } from '../components/ManutencaoUi';
+import { BotaoLinha, BotaoTopo, CampoLeitura, ConfirmacaoPopup, EstadoLista, PaginaModulo, Popup, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 import { useManutencaoApoio } from '../hooks/useManutencaoApoio';
-import { useOrdenacao } from '../hooks/useOrdenacao';
-import { POSICOES, SELECIONE, TURNOS, hoje, horaAtual, instante, juntarDataHora, mensagemErro, moeda, opcoesEquipamentos, opcoesTecnicos, rotulo, validarPeriodo } from '../utils/manutencaoUtils';
+import { useOrdenacao } from '../../../hooks/useOrdenacao';
+import { SELECIONE, hoje, horaAtual, instante, juntarDataHora, mensagemErro, moeda, rotulo, validarPeriodo } from '../../../utils/moduloUtils';
+import { POSICOES, TURNOS, opcoesEquipamentos, opcoesTecnicos } from '../utils/manutencaoUtils';
 
 type Campo = 'data' | 'maquina' | 'tecnico';
 const CAMPOS: Record<Campo, (r: RotineiraLinha) => string | number> = {
@@ -79,7 +80,7 @@ export function ManutencaoRotineiraPage() {
     });
 
   return (
-    <PaginaManutencao titulo="Manutenção Rotineira" descricao="Checagem por turno, no início ou no fim da produção.">
+    <PaginaModulo titulo="Manutenção Rotineira" descricao="Checagem por turno, no início ou no fim da produção.">
       <section className="clientes-panel list-layout-panel">
         <TopoLista titulo="Total de apontamentos" resumo={`${visiveis.length} de ${filtro.de} a ${filtro.ate}`}>
           <ListSearchField value={busca} onChange={setBusca} mobileLabel="Manutenção Rotineira" placeholder="Pesquisar máquina ou funcionário" />
@@ -199,7 +200,7 @@ export function ManutencaoRotineiraPage() {
         </Popup>
       ) : null}
       <ConfirmacaoPopup dados={confirmacao} onClose={() => setConfirmacao(null)} />
-    </PaginaManutencao>
+    </PaginaModulo>
   );
 }
 
@@ -310,7 +311,7 @@ function NovoRotineiraModal({ apoio, onClose, onGravado }: { apoio: ApoioManut; 
           </label>
         </div>
         {rateio ? (
-          <div className="manutencao-periodo">
+          <div className="modulo-periodo">
             <label>
               <span>Data início *</span>
               <CustomDatePicker className={obrig.wrapperClass(form.dataInicio)} value={form.dataInicio} onChange={(v) => mudar({ dataInicio: v })} />
@@ -334,9 +335,9 @@ function NovoRotineiraModal({ apoio, onClose, onGravado }: { apoio: ApoioManut; 
           </div>
         ) : null}
 
-        {erroPlano ? <p className="manutencao-aviso">{erroPlano}</p> : null}
+        {erroPlano ? <p className="modulo-aviso">{erroPlano}</p> : null}
         {itens.length ? (
-          <div className="manutencao-titulo-secao">
+          <div className="modulo-titulo-secao">
             <h3>Itens da checagem</h3>
             <button type="button" className="secondary-button" onClick={() => itens.forEach((i) => responder(i.num_Item, { ok: true }))}>
               Marcar todos como certo
@@ -346,13 +347,13 @@ function NovoRotineiraModal({ apoio, onClose, onGravado }: { apoio: ApoioManut; 
         {itens.map((i) => {
           const r = respostas[i.num_Item];
           return (
-            <section key={i.num_Item} className="manutencao-bloco" aria-label={`Item ${i.num_Item}`}>
-              <div className="manutencao-checagem">
+            <section key={i.num_Item} className="modulo-bloco" aria-label={`Item ${i.num_Item}`}>
+              <div className="modulo-checagem">
                 <div>
                   <strong>{i.descricao_Atividade}</strong>
                   <p>{i.descricao_Item || i.descricao_Detalhada}</p>
                 </div>
-                <div className="manutencao-escolha" role="radiogroup" aria-label={`Resultado do item ${i.num_Item}`}>
+                <div className="modulo-escolha" role="radiogroup" aria-label={`Resultado do item ${i.num_Item}`}>
                   <label>
                     <input type="radio" name={`item-${i.num_Item}`} checked={r?.ok === true} onChange={() => responder(i.num_Item, { ok: true })} />
                     <span>Certo</span>
@@ -364,7 +365,7 @@ function NovoRotineiraModal({ apoio, onClose, onGravado }: { apoio: ApoioManut; 
                 </div>
               </div>
               {!rateio && r ? (
-                <div className="manutencao-periodo">
+                <div className="modulo-periodo">
                   <label>
                     <span>Data início</span>
                     <CustomDatePicker value={r.dataInicio} onChange={(v) => responder(i.num_Item, { dataInicio: v })} />

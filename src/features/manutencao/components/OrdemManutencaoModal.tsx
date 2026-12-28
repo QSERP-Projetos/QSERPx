@@ -31,23 +31,11 @@ import {
   type OrdemManutDetalhe,
   type PlanoItem,
 } from '../../../services/manutencaoApi';
-import {
-  PRIORIDADES,
-  SELECIONE,
-  TIPOS_ATIVIDADE,
-  baixarBlob,
-  hoje,
-  juntarDataHora,
-  mensagemErro,
-  moeda,
-  numero,
-  numeroOM,
-  opcoesTecnicos,
-  opcoesTipos,
-  rotulo,
-} from '../utils/manutencaoUtils';
+import { SELECIONE, baixarBlob, hoje, juntarDataHora, mensagemErro, moeda, numero, rotulo } from '../../../utils/moduloUtils';
+import { PRIORIDADES, TIPOS_ATIVIDADE, numeroOM, opcoesTecnicos, opcoesTipos } from '../utils/manutencaoUtils';
 import { ApontamentoModal } from './ApontamentoModal';
-import { Abas, BotaoLinha, CampoLeitura, ConfirmacaoPopup, MaterialSelect, Popup, type Confirmacao } from './ManutencaoUi';
+import { Abas, BotaoLinha, CampoLeitura, ConfirmacaoPopup, Popup, type Confirmacao } from '../../../components/ModuloUi';
+import { MaterialSelect } from './MaterialSelect';
 
 export type AbaOrdem = 'dados' | 'apontamentos' | 'causa' | 'requisicoes';
 
@@ -132,12 +120,12 @@ export function OrdemManutencaoModal({
   return (
     <>
       <Popup titulo={`Ordem de manutenção ${numeroOM(ordem.num_Ordem)}`} onClose={onClose}>
-        <div className="manutencao-resumo">
+        <div className="modulo-resumo">
           <div>
             <strong>{`${ordem.num_Ident} - ${ordem.descricao_Portug}`}</strong>
             <p>{ordem.planejada ? `Plano ${ordem.num_Plano}: ${ordem.descricao_Plano ?? ''}` : (ordem.motivo_Abertura ?? '')}</p>
           </div>
-          <div className="manutencao-resumo__selos">
+          <div className="modulo-resumo__selos">
             <StatusBadge label={ordem.descricao_Situacao} tone={ordem.situacao_Ordem === 6 || ordem.situacao_Ordem === 8 ? 'success' : undefined} />
             <StatusBadge tone={ordem.situacao_Uso === 0 ? 'success' : ordem.situacao_Uso === 3 ? 'info' : 'danger'}>
               {`Máquina: ${ordem.descricao_Situacao_Uso}`}
@@ -296,7 +284,7 @@ function AbaDados({ ordem, apoio, editavel, onSalvo }: { ordem: OrdemManutDetalh
         {ordem.planejada ? (
           <>
             <CampoLeitura rotulo="Previsão início" valor={juntarDataHora(ordem.data_Previsao_Inicio, ordem.hora_Previsao_Inicio)} />
-            <div className="manutencao-dupla">
+            <div className="modulo-dupla">
               <label>
                 <span>Previsão término</span>
                 <CustomDatePicker value={form.dataTermino} onChange={(v) => mudar({ dataTermino: v })} disabled={!editavel} />
@@ -327,7 +315,7 @@ function AbaDados({ ordem, apoio, editavel, onSalvo }: { ordem: OrdemManutDetalh
         </label>
       </div>
       {editavel ? (
-        <div className="form-actions manutencao-acoes">
+        <div className="form-actions modulo-acoes">
           <button type="submit" className="primary-button" disabled={salvando}>
             {salvando ? 'Salvando...' : 'Salvar dados'}
           </button>
@@ -440,9 +428,9 @@ function AbaApontamentos({
   const semItem = ordem.planejada ? [] : ordem.apontamentos;
 
   return (
-    <div className="manutencao-secoes">
+    <div className="modulo-secoes">
       {editavel && !ordem.planejada ? (
-        <div className="manutencao-acoes">
+        <div className="modulo-acoes">
           <button type="button" className="primary-button" onClick={() => onApontar({})}>
             <IoAddOutline size={16} /> Novo apontamento
           </button>
@@ -458,7 +446,7 @@ function AbaApontamentos({
             return [
               <DataListItem
                 key={`item-${i.num_Item}`}
-                className="manutencao-item-plano"
+                className="modulo-item-plano"
                 code={`Item ${i.num_Item}`}
                 title={i.descricao_Atividade}
                 subtitle={i.descricao_Item ?? undefined}
@@ -483,14 +471,14 @@ function AbaApontamentos({
       )}
 
       {anexos.length ? (
-        <section className="manutencao-bloco" aria-label="Anexos">
+        <section className="modulo-bloco" aria-label="Anexos">
           <header>
             <h3>Anexos</h3>
           </header>
           {anexos.map((x) => (
-            <div key={x.codigo_Arquivo} className="manutencao-arquivo">
+            <div key={x.codigo_Arquivo} className="modulo-arquivo">
               <span data-no-translate>{x.nome_Arquivo}</span>
-              <span className="manutencao-bloco__acoes">
+              <span className="modulo-bloco__acoes">
                 <BotaoLinha titulo="Baixar arquivo" icone={<IoDownloadOutline size={16} />} onClick={() => void baixar(x.codigo_Arquivo, x.nome_Arquivo)} />
                 {editavel ? (
                   <BotaoLinha
@@ -579,7 +567,7 @@ function AbaCausa({ ordem, onSalvo }: { ordem: OrdemManutDetalhe; onSalvo: () =>
         </label>
       </div>
       {editavel ? (
-        <div className="form-actions manutencao-acoes">
+        <div className="form-actions modulo-acoes">
           <button type="submit" className="primary-button" disabled={salvando}>
             {salvando ? 'Salvando...' : 'Salvar plano de ação'}
           </button>
@@ -638,16 +626,16 @@ function AbaRequisicoes({ ordem, editavel, onGerada }: { ordem: OrdemManutDetalh
   };
 
   return (
-    <div className="manutencao-secoes">
+    <div className="modulo-secoes">
       {editavel && !nova ? (
-        <div className="manutencao-acoes">
+        <div className="modulo-acoes">
           <button type="button" className="primary-button" onClick={() => setNova(true)}>
             <IoAddOutline size={16} /> Nova requisição
           </button>
         </div>
       ) : null}
       {nova ? (
-        <form className="module-form manutencao-bloco" onSubmit={(e) => void gerar(e)} noValidate>
+        <form className="module-form modulo-bloco" onSubmit={(e) => void gerar(e)} noValidate>
           <div className="form-grid-3">
             <label>
               <span>Tipo de requisição</span>
@@ -679,7 +667,7 @@ function AbaRequisicoes({ ordem, editavel, onGerada }: { ordem: OrdemManutDetalh
           {tipo !== 'servico'
             ? itens.map((item, n) => (
                 // As linhas não têm código próprio e só entram no fim ou saem inteiras.
-                <div key={n} className="manutencao-linha manutencao-linha--requisicao">
+                <div key={n} className="modulo-linha modulo-linha--requisicao">
                   <label>
                     <span>Material *</span>
                     <MaterialSelect
@@ -708,7 +696,7 @@ function AbaRequisicoes({ ordem, editavel, onGerada }: { ordem: OrdemManutDetalh
               </label>
             </div>
           ) : null}
-          <div className="form-actions manutencao-acoes">
+          <div className="form-actions modulo-acoes">
             <button type="submit" className="primary-button" disabled={salvando}>
               {salvando ? 'Gerando...' : 'Gerar requisição'}
             </button>

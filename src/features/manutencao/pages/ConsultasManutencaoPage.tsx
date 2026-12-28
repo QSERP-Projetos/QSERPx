@@ -20,10 +20,11 @@ import {
   type OrdemManutLinha,
 } from '../../../services/manutencaoApi';
 import { filterListByTerm } from '../../../utils/filterListByTerm';
-import { Abas, BotaoTopo, ConfirmacaoPopup, EstadoLista, PaginaManutencao, TopoLista, type Confirmacao } from '../components/ManutencaoUi';
+import { Abas, BotaoTopo, ConfirmacaoPopup, EstadoLista, PaginaModulo, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 import { OrdemManutencaoModal, type AbaOrdem } from '../components/OrdemManutencaoModal';
 import { useManutencaoApoio } from '../hooks/useManutencaoApoio';
-import { hoje, instante, juntarDataHora, mensagemErro, moeda, numero, numeroOM, opcoesEquipamentos, validarPeriodo } from '../utils/manutencaoUtils';
+import { hoje, instante, juntarDataHora, mensagemErro, moeda, numero, validarPeriodo } from '../../../utils/moduloUtils';
+import { numeroOM, opcoesEquipamentos } from '../utils/manutencaoUtils';
 
 type Aba = 'historico' | 'causa' | 'custos' | 'indicadores' | 'agenda';
 const ABAS = [
@@ -49,7 +50,7 @@ const somar = (lista: CustoManut[], valor: (c: CustoManut) => number) => lista.r
 
 function Resumo({ itens }: { itens: Array<{ rotulo: string; valor: string }> }) {
   return (
-    <dl className="manutencao-totais">
+    <dl className="modulo-totais">
       {itens.map((i) => (
         <div key={i.rotulo}>
           <dt>{i.rotulo}</dt>
@@ -74,7 +75,8 @@ export function ConsultasManutencaoPage() {
   const pedido = useRef(0);
 
   const erroPeriodo = validarPeriodo(filtro.de, filtro.ate);
-  const faltaMaquina = aba === 'agenda' && !filtro.ident;
+  const precisaMaquina = aba === 'agenda';
+  const faltaMaquina = precisaMaquina && !filtro.ident;
 
   const carregar = useCallback(async () => {
     const atual = ++pedido.current;
@@ -210,7 +212,7 @@ export function ConsultasManutencaoPage() {
   const atrasada = (o: OrdemManutLinha) => Boolean(o.data_Prazo_Acao) && [0, 1, 2].includes(o.situacao_Ordem) && instante(o.data_Prazo_Acao) < instante(hoje());
 
   return (
-    <PaginaManutencao titulo="Consultas de Manutenção" descricao="Histórico, causas, custos e indicadores no mesmo filtro.">
+    <PaginaModulo titulo="Consultas de Manutenção" descricao="Histórico, causas, custos e indicadores no mesmo filtro.">
       <section className="clientes-panel list-layout-panel">
         <Abas
           abas={ABAS}
@@ -221,7 +223,7 @@ export function ConsultasManutencaoPage() {
           }}
           rotulo="Consultas de manutenção"
         />
-        <div className="form-grid-3 manutencao-filtros">
+        <div className="form-grid-3 modulo-filtros">
           <label>
             <span>Data início</span>
             <CustomDatePicker value={filtro.de} onChange={(v) => setFiltro((f) => ({ ...f, de: v }))} />
@@ -231,16 +233,16 @@ export function ConsultasManutencaoPage() {
             <CustomDatePicker value={filtro.ate} onChange={(v) => setFiltro((f) => ({ ...f, ate: v }))} />
           </label>
           <label>
-            <span>{aba === 'agenda' ? 'Máquina ou equipamento *' : 'Máquina ou equipamento'}</span>
+            <span>{precisaMaquina ? 'Máquina ou equipamento *' : 'Máquina ou equipamento'}</span>
             <SearchableSelect
               value={filtro.ident}
               onChange={(v) => setFiltro((f) => ({ ...f, ident: v }))}
-              options={[{ value: '', label: aba === 'agenda' ? 'Selecione' : 'Todas' }, ...opcoesEquipamentos(apoio.equipamentos)]}
+              options={[{ value: '', label: precisaMaquina ? 'Selecione' : 'Todas' }, ...opcoesEquipamentos(apoio.equipamentos)]}
               ariaLabel="Máquina ou equipamento"
             />
           </label>
         </div>
-        {erroPeriodo ? <p className="manutencao-aviso">{erroPeriodo}</p> : null}
+        {erroPeriodo ? <p className="modulo-aviso">{erroPeriodo}</p> : null}
 
         <TopoLista titulo={TITULOS[aba]} resumo={`${total} encontrados`}>
           <ListSearchField value={busca} onChange={setBusca} mobileLabel="Consultas" placeholder="Pesquisar na consulta" />
@@ -253,7 +255,7 @@ export function ConsultasManutencaoPage() {
           carregando={carregando}
           textoCarregando="Carregando consulta..."
           vazio={total === 0}
-          textoVazio={faltaMaquina ? 'Escolha a máquina para ver a agenda.' : 'Nenhum registro encontrado.'}
+          textoVazio={faltaMaquina ? 'Escolha a máquina para ver a consulta.' : 'Nenhum registro encontrado.'}
         >
           {aba === 'historico' ? (
             <DataList ariaLabel="Histórico de manutenções">
@@ -334,7 +336,7 @@ export function ConsultasManutencaoPage() {
 
           {aba === 'indicadores' ? (
             <>
-              <p className="manutencao-ajuda">
+              <p className="modulo-ajuda">
                 {pronto.usaTurnos ? 'O tempo total segue os turnos e o calendário de cada máquina.' : 'Sem turnos cadastrados: o tempo total considera 24 horas por dia.'}
               </p>
               <DataList ariaLabel="Indicadores por máquina">
@@ -388,6 +390,6 @@ export function ConsultasManutencaoPage() {
         />
       ) : null}
       <ConfirmacaoPopup dados={confirmacao} onClose={() => setConfirmacao(null)} />
-    </PaginaManutencao>
+    </PaginaModulo>
   );
 }

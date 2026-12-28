@@ -5,8 +5,10 @@ import { SearchableSelect } from '../../../components/SearchableSelect';
 import { useToast } from '../../../contexts/ToastContext';
 import { REQUIRED_FIELDS_MESSAGE, useRequiredFields } from '../../../hooks/useRequiredFields';
 import { salvarPlanoManut, type ApoioManut, type PlanoManutDetalhe, type PlanoManutLinha } from '../../../services/manutencaoApi';
-import { POSICOES, SELECIONE, mensagemErro, opcoesAtividades, opcoesMateriaisMaquina, opcoesTipos } from '../utils/manutencaoUtils';
-import { BotaoLinha, CampoMarcar, ConfirmacaoPopup, MaterialSelect, Popup, type Confirmacao } from './ManutencaoUi';
+import { SELECIONE, mensagemErro } from '../../../utils/moduloUtils';
+import { POSICOES, opcoesAtividades, opcoesMateriaisMaquina, opcoesTipos } from '../utils/manutencaoUtils';
+import { BotaoLinha, CampoMarcar, ConfirmacaoPopup, Popup, type Confirmacao } from '../../../components/ModuloUi';
+import { MaterialSelect } from './MaterialSelect';
 
 type LinhaMaterial = { chave: number; codigo: string; descricao: string; quantidade: number; unidade: string };
 type LinhaItem = {
@@ -170,7 +172,7 @@ export function PlanoModal({ apoio, plano, planos, onClose, onSalvo }: {
     <>
       <Popup titulo={!plano ? 'Novo plano de manutenção' : novaRevisao ? `Nova revisão do plano ${plano.num_Plano}` : `Plano de manutenção ${plano.num_Plano}`} onClose={onClose} disabled={salvando}>
         <form className="module-form" onSubmit={(e) => void salvar(e)} noValidate>
-          {novaRevisao ? <p className="manutencao-ajuda">Este plano já foi usado em ordens. As mudanças são salvas como uma nova revisão.</p> : null}
+          {novaRevisao ? <p className="modulo-ajuda">Este plano já foi usado em ordens. As mudanças são salvas como uma nova revisão.</p> : null}
           <div className="form-grid-3">
             <label className="form-grid-3__span2">
               <span>Material da máquina *</span>
@@ -209,7 +211,7 @@ export function PlanoModal({ apoio, plano, planos, onClose, onSalvo }: {
             </label>
           </div>
 
-          <div className="manutencao-titulo-secao">
+          <div className="modulo-titulo-secao">
             <h3>Atividades</h3>
             <button type="button" className="secondary-button" onClick={() => setItens((l) => [...l, itemNovo()])}>
               <IoAddOutline size={15} /> Adicionar atividade
@@ -218,10 +220,10 @@ export function PlanoModal({ apoio, plano, planos, onClose, onSalvo }: {
           {itens.map((item, n) => {
             const regulagem = tipoDaAtividade(item.atividade) === 2;
             return (
-              <section key={item.chave} className="manutencao-bloco" aria-label={`Item ${n + 1}`}>
+              <section key={item.chave} className="modulo-bloco" aria-label={`Item ${n + 1}`}>
                 <header>
                   <h3>{`Item ${n + 1}`}</h3>
-                  <span className="manutencao-bloco__acoes">
+                  <span className="modulo-bloco__acoes">
                     <BotaoLinha titulo="Mover para cima" icone={<IoArrowUpOutline size={16} />} onClick={() => mover(n, -1)} disabled={n === 0} />
                     <BotaoLinha titulo="Mover para baixo" icone={<IoArrowDownOutline size={16} />} onClick={() => mover(n, 1)} disabled={n === itens.length - 1} />
                     <BotaoLinha titulo="Remover atividade" perigo icone={<IoTrashOutline size={16} />} onClick={() => setItens((l) => l.filter((i) => i.chave !== item.chave))} disabled={itens.length === 1} />
@@ -255,7 +257,7 @@ export function PlanoModal({ apoio, plano, planos, onClose, onSalvo }: {
                         <span>Quando fazer</span>
                         <SearchableSelect value={item.posicao} onChange={(v) => mudarItem(item.chave, { posicao: v })} options={POSICOES} enableSearch={false} ariaLabel="Quando fazer" />
                       </label>
-                      <div className="manutencao-turnos form-grid-3__span2" role="group" aria-label="Turnos">
+                      <div className="modulo-turnos form-grid-3__span2" role="group" aria-label="Turnos">
                         {TURNOS_ITEM.map((t) => (
                           <CampoMarcar key={t.id} rotulo={t.label} checked={item.turnos[t.id]} onChange={(v) => mudarItem(item.chave, { turnos: { ...item.turnos, [t.id]: v } })} />
                         ))}
@@ -272,7 +274,7 @@ export function PlanoModal({ apoio, plano, planos, onClose, onSalvo }: {
                 {!rotineiro ? (
                   <>
                     {item.materiais.map((m) => (
-                      <div key={m.chave} className="manutencao-linha manutencao-linha--plano">
+                      <div key={m.chave} className="modulo-linha modulo-linha--plano">
                         <label>
                           <span>Material *</span>
                           <MaterialSelect value={m.codigo} descricao={m.descricao} onChange={(novo) => mudarMaterial(item, m.chave, { codigo: novo.codigo_Material, descricao: novo.descricao_Portug, unidade: novo.unidade_Medida ?? '' })} />
@@ -288,7 +290,7 @@ export function PlanoModal({ apoio, plano, planos, onClose, onSalvo }: {
                         <BotaoLinha titulo="Remover material" perigo icone={<IoTrashOutline size={16} />} onClick={() => mudarItem(item.chave, { materiais: item.materiais.filter((x) => x.chave !== m.chave) })} />
                       </div>
                     ))}
-                    <div className="manutencao-acoes">
+                    <div className="modulo-acoes">
                       <button type="button" className="secondary-button" onClick={() => mudarItem(item.chave, { materiais: [...item.materiais, { chave: proxima++, codigo: '', descricao: '', quantidade: 0, unidade: '' }] })}>
                         <IoAddOutline size={15} /> Material previsto
                       </button>

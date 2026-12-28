@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useToast } from '../../../contexts/ToastContext';
 import { obterApoioManut, type ApoioManut } from '../../../services/manutencaoApi';
-import { mensagemErro } from '../utils/manutencaoUtils';
+import { mensagemErro } from '../../../utils/moduloUtils';
 
 const VAZIO: ApoioManut = {
   equipamentos: [],

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CadastrosTab, ParametrosTab, type TipoCadastro } from '../components/CadastrosTab';
-import { Abas, PaginaManutencao } from '../components/ManutencaoUi';
+import { Abas, PaginaModulo } from '../../../components/ModuloUi';
 import { PlanosTab } from '../components/PlanosTab';
 import { useManutencaoApoio } from '../hooks/useManutencaoApoio';
 
@@ -10,7 +10,7 @@ export function PlanosManutencaoPage() {
   const { apoio, carregando, recarregar } = useManutencaoApoio();
   const [aba, setAba] = useState<Aba>('planos');
   return (
-    <PaginaManutencao titulo="Planos e Cadastros de Manutenção" descricao="Planos das máquinas e os cadastros que eles usam.">
+    <PaginaModulo titulo="Planos e Cadastros de Manutenção" descricao="Planos das máquinas e os cadastros que eles usam.">
       <section className="clientes-panel list-layout-panel">
         <Abas
           abas={[
@@ -28,6 +28,6 @@ export function PlanosManutencaoPage() {
         {aba === 'tipos' || aba === 'atividades' || aba === 'motivos' ? <CadastrosTab key={aba} tipo={aba} apoio={apoio} carregando={carregando} recarregar={recarregar} /> : null}
         {aba === 'parametros' ? carregando ? <p className="module-empty">Carregando parâmetros...</p> : <ParametrosTab apoio={apoio} recarregar={recarregar} /> : null}
       </section>
-    </PaginaManutencao>
+    </PaginaModulo>
   );
 }

@@ -17,8 +17,10 @@ import {
   type OrdemManutDetalhe,
   type PlanoItem,
 } from '../../../services/manutencaoApi';
-import { SELECIONE, hoje, horaAtual, mensagemErro, moeda, numero, opcoesAtividades, opcoesEquipamentos, opcoesTecnicos, opcoesTipos } from '../utils/manutencaoUtils';
-import { BotaoLinha, CampoMarcar, MaterialSelect, Popup } from './ManutencaoUi';
+import { SELECIONE, hoje, horaAtual, mensagemErro, moeda, numero } from '../../../utils/moduloUtils';
+import { opcoesAtividades, opcoesEquipamentos, opcoesTecnicos, opcoesTipos } from '../utils/manutencaoUtils';
+import { BotaoLinha, CampoMarcar, Popup } from '../../../components/ModuloUi';
+import { MaterialSelect } from './MaterialSelect';
 
 type LinhaMaterial = {
   chave: number;
@@ -336,7 +338,7 @@ export function ApontamentoModal({
             </label>
           )}
 
-          {itemPlano?.descricao_Detalhada ? <p className="manutencao-ajuda form-grid-3__full">{itemPlano.descricao_Detalhada}</p> : null}
+          {itemPlano?.descricao_Detalhada ? <p className="modulo-ajuda form-grid-3__full">{itemPlano.descricao_Detalhada}</p> : null}
 
           {!externa ? (
             <label className="form-grid-3__span2">
@@ -374,7 +376,7 @@ export function ApontamentoModal({
         </div>
 
         {!externa ? (
-          <div className="manutencao-periodo">
+          <div className="modulo-periodo">
             <label>
               <span>Data início *</span>
               <CustomDatePicker className={obrig.wrapperClass(form.dataInicio)} value={form.dataInicio} onChange={(v) => mudar({ dataInicio: v })} />
@@ -412,7 +414,7 @@ export function ApontamentoModal({
                 <DecimalInput className={obrig.inputClass(form.regulado)} value={form.regulado} onChange={(v) => mudar({ regulado: v })} decimals={3} minDecimals={0} ariaLabel="Valor regulado" />
                 {obrig.error(form.regulado)}
               </label>
-              {faixa ? <p className="manutencao-ajuda">{faixa}</p> : null}
+              {faixa ? <p className="modulo-ajuda">{faixa}</p> : null}
             </>
           ) : null}
           <label className="form-grid-3__full">
@@ -425,10 +427,10 @@ export function ApontamentoModal({
           </label>
         </div>
 
-        <section className="manutencao-bloco" aria-label="Materiais utilizados">
+        <section className="modulo-bloco" aria-label="Materiais utilizados">
           <header>
             <h3>Materiais utilizados</h3>
-            <span className="manutencao-bloco__acoes">
+            <span className="modulo-bloco__acoes">
               {itemPlano?.materiais.length ? (
                 <button type="button" className="secondary-button" onClick={() => void usarMateriaisDoPlano()}>
                   Usar os do plano
@@ -442,12 +444,12 @@ export function ApontamentoModal({
             </span>
           </header>
           {itemPlano?.materiais.length ? (
-            <p className="manutencao-ajuda">
+            <p className="modulo-ajuda">
               {`Previsto no plano: ${itemPlano.materiais.map((m) => `${m.descricao_Portug} ${numero(m.qtd_Material)} ${m.unidade_Medida ?? ''}`.trim()).join('; ')}.`}
             </p>
           ) : null}
           {materiais.map((m) => (
-            <div key={m.chave} className="manutencao-linha manutencao-linha--material">
+            <div key={m.chave} className="modulo-linha modulo-linha--material">
               <label>
                 <span>Material</span>
                 <MaterialSelect
@@ -480,7 +482,7 @@ export function ApontamentoModal({
           ))}
         </section>
 
-        <section className="manutencao-bloco" aria-label="Componentes e equipamentos auxiliares">
+        <section className="modulo-bloco" aria-label="Componentes e equipamentos auxiliares">
           <header>
             <h3>Componentes e equipamentos auxiliares</h3>
             <BotaoLinha
@@ -490,7 +492,7 @@ export function ApontamentoModal({
             />
           </header>
           {idents.map((i) => (
-            <div key={i.chave} className="manutencao-linha manutencao-linha--ident">
+            <div key={i.chave} className="modulo-linha modulo-linha--ident">
               <label>
                 <span>Movimento</span>
                 <SearchableSelect value={i.tipo} onChange={(v) => mudarIdent(i.chave, { tipo: v, numIdent: '', motivo: '' })} options={TIPOS_IDENT} enableSearch={false} ariaLabel="Movimento" />
@@ -511,7 +513,7 @@ export function ApontamentoModal({
                 </label>
               ) : null}
               {i.tipo === '3' ? (
-                <div className="manutencao-dupla">
+                <div className="modulo-dupla">
                   <label>
                     <span>Minutos usados</span>
                     <input type="text" inputMode="numeric" value={i.minutos} onChange={(e) => mudarIdent(i.chave, { minutos: e.target.value.replace(/\D/g, '') })} />
@@ -527,10 +529,10 @@ export function ApontamentoModal({
           ))}
         </section>
 
-        <section className="manutencao-bloco" aria-label="Certificados e anexos">
+        <section className="modulo-bloco" aria-label="Certificados e anexos">
           <header>
             <h3>Certificados e anexos</h3>
-            <label className="icon-button manutencao-anexar" title="Anexar arquivo">
+            <label className="icon-button modulo-anexar" title="Anexar arquivo">
               <IoAttachOutline size={16} />
               <input
                 type="file"
@@ -544,12 +546,12 @@ export function ApontamentoModal({
             </label>
           </header>
           {[...(apontamento?.arquivos ?? []).map((a) => a.nome_Arquivo)].map((nome) => (
-            <div key={nome} className="manutencao-arquivo">
+            <div key={nome} className="modulo-arquivo">
               <span data-no-translate>{nome}</span>
             </div>
           ))}
           {arquivos.map((a, i) => (
-            <div key={`${a.name}-${i}`} className="manutencao-arquivo">
+            <div key={`${a.name}-${i}`} className="modulo-arquivo">
               <span data-no-translate>{a.name}</span>
               <BotaoLinha titulo="Remover arquivo" perigo icone={<IoTrashOutline size={16} />} onClick={() => setArquivos((l) => l.filter((_, x) => x !== i))} />
             </div>
@@ -571,13 +573,13 @@ export function ApontamentoModal({
                 </label>
               ) : null}
               {ordem.planejada ? (
-                <p className="manutencao-ajuda form-grid-3__full">
+                <p className="modulo-ajuda form-grid-3__full">
                   {`O plano renova ${numero(ordem.creditos_Uso_Plano, 0)} créditos de uso e agenda a próxima manutenção.`}
                 </p>
               ) : (
-                <p className="manutencao-ajuda form-grid-3__full">Com zero, os créditos de uso da máquina não são renovados.</p>
+                <p className="modulo-ajuda form-grid-3__full">Com zero, os créditos de uso da máquina não são renovados.</p>
               )}
-              {ordem.custo_Total ? <p className="manutencao-ajuda form-grid-3__full">{`Custo já apontado nesta ordem: ${moeda(ordem.custo_Total)}.`}</p> : null}
+              {ordem.custo_Total ? <p className="modulo-ajuda form-grid-3__full">{`Custo já apontado nesta ordem: ${moeda(ordem.custo_Total)}.`}</p> : null}
             </>
           ) : null}
         </div>
