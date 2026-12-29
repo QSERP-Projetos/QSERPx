@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { IoAddOutline, IoCheckmarkCircleOutline, IoCloseCircleOutline, IoDownloadOutline, IoRefreshOutline } from 'react-icons/io5';
+import { IoAddOutline, IoCheckmarkCircleOutline, IoCloseCircleOutline, IoDownloadOutline, IoFilterOutline, IoRefreshOutline } from 'react-icons/io5';
+import { AdvancedFiltersPanel } from '../../../components/AdvancedFiltersPanel';
 import { Abas, BotaoLinha, BotaoTopo, ConfirmacaoPopup, EstadoLista, PaginaModulo, Popup, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 import { CustomDatePicker } from '../../../components/CustomDatePicker';
 import { DataList, DataListItem } from '../../../components/DataList';
@@ -7,6 +8,7 @@ import { ListSearchField } from '../../../components/ListSearchField';
 import { SearchableSelect } from '../../../components/SearchableSelect';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { useToast } from '../../../contexts/ToastContext';
+import { useFiltroPainel } from '../../../hooks/useFiltroPainel';
 import { REQUIRED_FIELDS_MESSAGE, useRequiredFields } from '../../../hooks/useRequiredFields';
 import { incluirAjuste, listarAjustes, listarDivergencias, obterCustoAtual, type AjusteCusto, type CustoAtual, type RecebimentoDivergente } from '../../../services/custoApi';
 import { cancelarRecebimentoPendente, liberarDivergenciaCusto } from '../../../services/recebimentoApi';
@@ -134,12 +136,14 @@ function DivergenciasTab() {
 
 function AjustesTab() {
   const { showToast } = useToast();
-  const [filtro, setFiltro] = useState(() => ({ de: hoje(-30), ate: hoje(), material: SEM_MATERIAL }));
+  const painel = useFiltroPainel(
+    () => ({ de: hoje(-30), ate: hoje(), material: SEM_MATERIAL }),
+    (f) => validarPeriodo(f.de, f.ate),
+  );
+  const { filtro, rascunho, mudar } = painel;
   const [busca, setBusca] = useState('');
   const [incluindo, setIncluindo] = useState(false);
-  const mudar = (parte: Partial<typeof filtro>) => setFiltro((f) => ({ ...f, ...parte }));
-  const erroPeriodo = validarPeriodo(filtro.de, filtro.ate);
-  const buscar = useMemo(() => (erroPeriodo ? null : () => listarAjustes({ data_De: filtro.de, data_Ate: filtro.ate, codigo_Material: filtro.material.codigo })), [erroPeriodo, filtro]);
+  const buscar = useMemo(() => () => listarAjustes({ data_De: filtro.de, data_Ate: filtro.ate, codigo_Material: filtro.material.codigo }), [filtro]);
   const { dados, carregando, carregar } = useDadosCusto(buscar, AJUSTES);
   const linhas = filterListByTerm(dados, busca);
   const exportar = () =>
@@ -150,15 +154,9 @@ function AjustesTab() {
     ).catch((e: unknown) => showToast(mensagemErro(e, 'Não foi possível gerar o arquivo.'), 'error'));
   return (
     <>
-      <div className="form-grid-3">
-        <FiltroData rotulo="Data início" valor={filtro.de} onChange={(v) => mudar({ de: v })} />
-        <FiltroData rotulo="Data fim" valor={filtro.ate} onChange={(v) => mudar({ ate: v })} />
-        <FiltroMaterial valor={filtro.material} onChange={(m) => mudar({ material: m })} />
-        <LimparFiltros visivel={Boolean(filtro.material.codigo)} onClick={() => mudar({ material: SEM_MATERIAL })} />
-      </div>
-      {erroPeriodo ? <p className="modulo-aviso">{erroPeriodo}</p> : null}
-      <TopoLista titulo="Ajustes de custo" resumo={`${linhas.length} encontrados`}>
+      <TopoLista titulo="Ajustes de custo" resumo={`${linhas.length} de ${filtro.de} a ${filtro.ate}`}>
         <ListSearchField value={busca} onChange={setBusca} mobileLabel="Ajustes" placeholder="Pesquisar material ou observação" />
+        <BotaoTopo titulo="Filtros" icone={<IoFilterOutline size={16} />} onClick={painel.abrir} />
         <BotaoTopo titulo="Atualizar" icone={<IoRefreshOutline size={16} />} onClick={() => void carregar()} disabled={carregando} />
         <BotaoTopo titulo="Exportar para Excel" icone={<IoDownloadOutline size={16} />} onClick={() => void exportar()} disabled={linhas.length === 0} />
         <BotaoTopo titulo="Novo ajuste" primario icone={<IoAddOutline size={16} />} onClick={() => setIncluindo(true)} />
@@ -178,6 +176,14 @@ function AjustesTab() {
           ))}
         </DataList>
       </EstadoLista>
+      <AdvancedFiltersPanel open={painel.aberto} onClose={painel.fechar} onApply={painel.aplicar}>
+        <div className="form-grid-2">
+          <FiltroData rotulo="Data início" valor={rascunho.de} onChange={(v) => mudar({ de: v })} />
+          <FiltroData rotulo="Data fim" valor={rascunho.ate} onChange={(v) => mudar({ ate: v })} />
+          <FiltroMaterial valor={rascunho.material} onChange={(m) => mudar({ material: m })} />
+          <LimparFiltros visivel={Boolean(rascunho.material.codigo)} onClick={() => mudar({ material: SEM_MATERIAL })} />
+        </div>
+      </AdvancedFiltersPanel>
       {incluindo ? (
         <AjusteModal
           onClose={() => setIncluindo(false)}

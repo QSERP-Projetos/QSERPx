@@ -1,9 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
-import { IoDownloadOutline, IoEyeOutline, IoPrintOutline, IoRefreshOutline } from 'react-icons/io5';
-import { BotaoLinha, BotaoTopo, CampoMarcar, EstadoLista, PaginaModulo, Popup, TopoLista } from '../../../components/ModuloUi';
+import { IoDownloadOutline, IoEyeOutline, IoFilterOutline, IoPrintOutline, IoRefreshOutline } from 'react-icons/io5';
+import { AdvancedFiltersPanel } from '../../../components/AdvancedFiltersPanel';
+import { Abas, BotaoLinha, BotaoTopo, CampoMarcar, EstadoLista, PaginaModulo, Popup, TopoLista } from '../../../components/ModuloUi';
 import { DataList, DataListItem } from '../../../components/DataList';
 import { ListSearchField } from '../../../components/ListSearchField';
 import { useToast } from '../../../contexts/ToastContext';
+import { useFiltroPainel } from '../../../hooks/useFiltroPainel';
 import { consultarCusto, listarOrdensEncerradas, obterApoioCusto, type ConsultaCusto, type DetalhePerda, type LinhaCusto } from '../../../services/custoApi';
 import { exportarPlanilha } from '../../../utils/exportarPlanilha';
 import { filterListByTerm } from '../../../utils/filterListByTerm';
@@ -27,7 +29,7 @@ type Visao = {
   totais?: Coluna[];
 };
 type Filtro = 'material' | 'tipo' | 'motivo' | 'centro' | 'movimento' | 'documento' | 'ordem';
-type Definicao = { nome: string; filtros: Filtro[]; visoes: Visao[]; ajuda?: string };
+type Definicao = { nome: string; aba: string; filtros: Filtro[]; visoes: Visao[]; ajuda?: string };
 
 const t = (v: LinhaCusto[string]) => (Array.isArray(v) ? '' : String(v ?? ''));
 const material = (l: LinhaCusto) => `${t(l.codigo_Material)} - ${t(l.descricao_Portug)}`;
@@ -51,6 +53,7 @@ const TOTAL_HORAS: Coluna = { campo: 'custo_Total', titulo: 'Custo', tipo: 'moed
 const CONSULTAS: Record<Consulta, Definicao> = {
   ordens: {
     nome: 'Custo por ordem de fabricação',
+    aba: 'Ordens',
     filtros: ['material', 'ordem'],
     ajuda: 'Ordens encerradas com apontamento no período. Abra uma ordem para comparar o custo teórico com o real.',
     visoes: [
@@ -70,6 +73,7 @@ const CONSULTAS: Record<Consulta, Definicao> = {
   },
   producao: {
     nome: 'Custo de produção',
+    aba: 'Produção',
     filtros: ['material', 'tipo'],
     ajuda: 'A quantidade soma os apontamentos de todas as operações do produto no período.',
     visoes: [
@@ -99,6 +103,7 @@ const CONSULTAS: Record<Consulta, Definicao> = {
   },
   horas: {
     nome: 'Horas de produção',
+    aba: 'Horas',
     filtros: ['material', 'tipo', 'centro'],
     ajuda: 'Horas e custos teóricos, calculados pelos tempos do processo sobre a quantidade apontada.',
     visoes: [
@@ -108,6 +113,7 @@ const CONSULTAS: Record<Consulta, Definicao> = {
   },
   refugo: {
     nome: 'Refugo valorizado',
+    aba: 'Refugo',
     filtros: ['material', 'tipo', 'motivo'],
     visoes: [
       {
@@ -131,6 +137,7 @@ const CONSULTAS: Record<Consulta, Definicao> = {
   },
   movimentos: {
     nome: 'Movimentação valorizada do estoque',
+    aba: 'Movimentação',
     filtros: ['material', 'tipo', 'movimento', 'documento'],
     visoes: [
       {
@@ -165,6 +172,7 @@ const CONSULTAS: Record<Consulta, Definicao> = {
   },
   importacao: {
     nome: 'Custos de importação',
+    aba: 'Importação',
     filtros: [],
     ajuda: 'Processos confirmados, pela data do rateio.',
     visoes: [
@@ -184,6 +192,7 @@ const CONSULTAS: Record<Consulta, Definicao> = {
   },
   perdas: {
     nome: 'Perdas de industrialização',
+    aba: 'Industrialização',
     filtros: ['documento'],
     ajuda: 'Compara o material consumido e a mão de obra do terceiro com o valor que entrou nos produtos.',
     visoes: [
@@ -209,7 +218,7 @@ const CONSULTAS: Record<Consulta, Definicao> = {
     ],
   },
 };
-const TIPOS = (Object.keys(CONSULTAS) as Consulta[]).map((value) => ({ value, label: CONSULTAS[value].nome }));
+const ABAS = (Object.keys(CONSULTAS) as Consulta[]).map((id) => ({ id, label: CONSULTAS[id].aba }));
 const VAZIO: { chave: string; linhas: LinhaCusto[] } = { chave: '', linhas: [] };
 const inicioDoMes = () => hoje().replace(/^\d{2}/, '01');
 
@@ -228,22 +237,27 @@ export function ConsultasCustoPage() {
   const { showToast } = useToast();
   const { dados: apoio } = useDadosCusto(obterApoioCusto, APOIO_VAZIO);
   const [tipo, setTipo] = useState<Consulta>('ordens');
-  const [visaoId, setVisaoId] = useState('');
-  const [filtro, setFiltro] = useState(() => ({ de: inicioDoMes(), ate: hoje(), material: SEM_MATERIAL, tipoMaterial: '', motivo: '', centro: '', movimento: '', documento: '', ordem: '', apontamento: false, terceiros: false }));
+  const def = CONSULTAS[tipo];
+  const acharVisao = (id: string) => def.visoes.find((v) => v.id === id) ?? def.visoes[0];
+  // Saldo inicial e final só existem para o estoque inteiro do material.
+  const temSaldo = (v: Visao) => tipo === 'movimentos' && (v.id === 'material' || v.id === 'grupo');
+  const validar = (de: string, ate: string, v: Visao) => validarPeriodo(de, ate) ?? (temSaldo(v) && !de.startsWith('01/') ? 'Para ver os saldos, comece no primeiro dia do mês.' : null);
+  const painel = useFiltroPainel(
+    () => ({ visao: '', de: inicioDoMes(), ate: hoje(), material: SEM_MATERIAL, tipoMaterial: '', motivo: '', centro: '', movimento: '', documento: '', ordem: '', apontamento: false, terceiros: false }),
+    (f) => validar(f.de, f.ate, acharVisao(f.visao)),
+  );
+  const { filtro, setFiltro, rascunho, mudar } = painel;
   const [busca, setBusca] = useState('');
   const [popup, setPopup] = useState<{ ordem: number } | { perda: LinhaCusto } | null>(null);
   const fechar = useCallback(() => setPopup(null), []);
-  const mudar = (parte: Partial<typeof filtro>) => setFiltro((f) => ({ ...f, ...parte }));
-  const def = CONSULTAS[tipo];
-  const visao = def.visoes.find((v) => v.id === visaoId) ?? def.visoes[0];
-  // Saldo inicial e final só existem para o estoque inteiro do material.
-  const comSaldo = tipo === 'movimentos' && (visao.id === 'material' || visao.id === 'grupo');
-  const tem = (f: Filtro) => def.filtros.includes(f) && !(comSaldo && (f === 'movimento' || f === 'documento'));
-  const erroPeriodo = validarPeriodo(filtro.de, filtro.ate) ?? (comSaldo && !filtro.de.startsWith('01/') ? 'Para ver os saldos, comece no primeiro dia do mês.' : null);
+  const visao = acharVisao(filtro.visao);
+  const visaoRascunho = acharVisao(rascunho.visao);
+  const tem = (f: Filtro, v: Visao) => def.filtros.includes(f) && !(temSaldo(v) && (f === 'movimento' || f === 'documento'));
+  const erroPeriodo = validar(filtro.de, filtro.ate, visao);
   const chave = `${tipo}|${visao.id}`;
 
   const params = useMemo(() => {
-    const usa = (f: Filtro, v: string) => (tem(f) ? v : '');
+    const usa = (f: Filtro, v: string) => (tem(f, visao) ? v : '');
     return {
       data_De: filtro.de,
       data_Ate: filtro.ate,
@@ -299,54 +313,28 @@ export function ConsultasCustoPage() {
       showToast(mensagemErro(e, 'Não foi possível gerar o arquivo.'), 'error');
     }
   };
-  const temFiltro = Boolean(filtro.material.codigo || filtro.tipoMaterial || filtro.motivo || filtro.centro || filtro.movimento || filtro.documento || filtro.ordem);
+  const temFiltro = Boolean(rascunho.material.codigo || rascunho.tipoMaterial || rascunho.motivo || rascunho.centro || rascunho.movimento || rascunho.documento || rascunho.ordem);
   const totais = visao.totais?.filter((c, i, l) => l.findIndex((x) => x.campo === c.campo) === i);
 
   return (
     <PaginaModulo titulo="Consultas de Custo" descricao="Produção, horas, refugo, movimentação, importação e industrialização em um lugar só.">
       <section className="clientes-panel list-layout-panel">
-        <div className="form-grid-3">
-          <FiltroOpcoes
-            rotulo="Consulta"
-            valor={tipo}
-            onChange={(v) => {
-              setTipo(v as Consulta);
-              setVisaoId('');
-              setBusca('');
-            }}
-            todos={null}
-            opcoes={TIPOS}
-            pesquisa
-          />
-          <FiltroData rotulo="Data início" valor={filtro.de} onChange={(v) => mudar({ de: v })} />
-          <FiltroData rotulo="Data fim" valor={filtro.ate} onChange={(v) => mudar({ ate: v })} />
-          {def.visoes.length > 1 ? <FiltroOpcoes rotulo="Mostrar" valor={visao.id} onChange={setVisaoId} todos={null} opcoes={def.visoes.map((v) => ({ value: v.id, label: v.nome }))} /> : null}
-          {tem('material') ? <FiltroMaterial rotulo={tipo === 'refugo' || tipo === 'movimentos' ? 'Material' : 'Produto'} valor={filtro.material} onChange={(m) => mudar({ material: m })} /> : null}
-          {tem('tipo') ? <FiltroOpcoes rotulo="Tipo de material" valor={filtro.tipoMaterial} onChange={(v) => mudar({ tipoMaterial: v })} opcoes={apoio.tipos_Material.map((x) => ({ value: x.codigo, label: x.descricao_Tipo }))} pesquisa /> : null}
-          {tem('motivo') ? <FiltroOpcoes rotulo="Motivo" valor={filtro.motivo} onChange={(v) => mudar({ motivo: v })} opcoes={apoio.motivos.map((x) => ({ value: String(x.codigo_Bloqueio), label: x.descricao_Bloqueio }))} pesquisa /> : null}
-          {tem('centro') ? <FiltroOpcoes rotulo="Centro de custo" valor={filtro.centro} onChange={(v) => mudar({ centro: v })} opcoes={apoio.centros_Custo.map((x) => ({ value: String(x.iD_CCusto), label: x.descricao_CCusto }))} pesquisa /> : null}
-          {tem('movimento') ? <FiltroOpcoes rotulo="Tipo de movimento" valor={filtro.movimento} onChange={(v) => mudar({ movimento: v })} opcoes={apoio.tipos_Movimento.map((x) => ({ value: x.codigo_Movimento, label: `${x.codigo_Movimento} - ${x.descricao_Tipo}` }))} pesquisa /> : null}
-          {tem('documento') ? (
-            <label>
-              <span>{tipo === 'perdas' ? 'Nota fiscal' : 'Documento'}</span>
-              <input maxLength={20} value={filtro.documento} onChange={(e) => mudar({ documento: e.target.value })} />
-            </label>
-          ) : null}
-          {tem('ordem') ? (
-            <label>
-              <span>Ordem de fabricação</span>
-              <input inputMode="numeric" maxLength={9} value={filtro.ordem} onChange={(e) => mudar({ ordem: e.target.value.replace(/\D/g, '') })} />
-            </label>
-          ) : null}
-          {tipo === 'horas' ? <CampoMarcar rotulo="Usar a data do apontamento" checked={filtro.apontamento} onChange={(v) => mudar({ apontamento: v })} /> : null}
-          {tipo === 'movimentos' ? <CampoMarcar rotulo="Incluir materiais de terceiros" checked={filtro.terceiros} onChange={(v) => mudar({ terceiros: v })} /> : null}
-          <LimparFiltros visivel={temFiltro} onClick={() => mudar({ material: SEM_MATERIAL, tipoMaterial: '', motivo: '', centro: '', movimento: '', documento: '', ordem: '' })} />
-        </div>
+        <Abas
+          abas={ABAS}
+          ativa={tipo}
+          onChange={(t) => {
+            setTipo(t);
+            setFiltro((f) => ({ ...f, visao: '' }));
+            setBusca('');
+          }}
+          rotulo="Consultas de custo"
+        />
         {def.ajuda ? <p className="modulo-ajuda">{def.ajuda}</p> : null}
         {erroPeriodo ? <p className="modulo-aviso">{erroPeriodo}</p> : null}
 
-        <TopoLista titulo={def.nome} resumo={`${linhas.length} encontrados`}>
+        <TopoLista titulo={visao.nome || def.nome} resumo={`${linhas.length} de ${filtro.de} a ${filtro.ate}`}>
           <ListSearchField value={busca} onChange={setBusca} mobileLabel="Consultas" placeholder="Pesquisar na consulta" />
+          <BotaoTopo titulo="Filtros" icone={<IoFilterOutline size={16} />} onClick={painel.abrir} />
           <BotaoTopo titulo="Atualizar" icone={<IoRefreshOutline size={16} />} onClick={() => void carregar()} disabled={carregando} />
           <BotaoTopo titulo="Exportar para Excel" icone={<IoDownloadOutline size={16} />} onClick={() => void gerar(false)} disabled={linhas.length === 0} />
           <BotaoTopo titulo="Imprimir" icone={<IoPrintOutline size={16} />} onClick={() => void gerar(true)} disabled={linhas.length === 0} />
@@ -387,6 +375,33 @@ export function ConsultasCustoPage() {
           </DataList>
         </EstadoLista>
       </section>
+      <AdvancedFiltersPanel open={painel.aberto} onClose={painel.fechar} onApply={painel.aplicar}>
+        <div className="form-grid-2">
+          <FiltroData rotulo="Data início" valor={rascunho.de} onChange={(v) => mudar({ de: v })} />
+          <FiltroData rotulo="Data fim" valor={rascunho.ate} onChange={(v) => mudar({ ate: v })} />
+          {def.visoes.length > 1 ? <FiltroOpcoes rotulo="Mostrar" valor={visaoRascunho.id} onChange={(v) => mudar({ visao: v })} todos={null} opcoes={def.visoes.map((v) => ({ value: v.id, label: v.nome }))} /> : null}
+          {tem('material', visaoRascunho) ? <FiltroMaterial rotulo={tipo === 'refugo' || tipo === 'movimentos' ? 'Material' : 'Produto'} valor={rascunho.material} onChange={(m) => mudar({ material: m })} /> : null}
+          {tem('tipo', visaoRascunho) ? <FiltroOpcoes rotulo="Tipo de material" valor={rascunho.tipoMaterial} onChange={(v) => mudar({ tipoMaterial: v })} opcoes={apoio.tipos_Material.map((x) => ({ value: x.codigo, label: x.descricao_Tipo }))} pesquisa /> : null}
+          {tem('motivo', visaoRascunho) ? <FiltroOpcoes rotulo="Motivo" valor={rascunho.motivo} onChange={(v) => mudar({ motivo: v })} opcoes={apoio.motivos.map((x) => ({ value: String(x.codigo_Bloqueio), label: x.descricao_Bloqueio }))} pesquisa /> : null}
+          {tem('centro', visaoRascunho) ? <FiltroOpcoes rotulo="Centro de custo" valor={rascunho.centro} onChange={(v) => mudar({ centro: v })} opcoes={apoio.centros_Custo.map((x) => ({ value: String(x.iD_CCusto), label: x.descricao_CCusto }))} pesquisa /> : null}
+          {tem('movimento', visaoRascunho) ? <FiltroOpcoes rotulo="Tipo de movimento" valor={rascunho.movimento} onChange={(v) => mudar({ movimento: v })} opcoes={apoio.tipos_Movimento.map((x) => ({ value: x.codigo_Movimento, label: `${x.codigo_Movimento} - ${x.descricao_Tipo}` }))} pesquisa /> : null}
+          {tem('documento', visaoRascunho) ? (
+            <label>
+              <span>{tipo === 'perdas' ? 'Nota fiscal' : 'Documento'}</span>
+              <input maxLength={20} value={rascunho.documento} onChange={(e) => mudar({ documento: e.target.value })} />
+            </label>
+          ) : null}
+          {tem('ordem', visaoRascunho) ? (
+            <label>
+              <span>Ordem de fabricação</span>
+              <input inputMode="numeric" maxLength={9} value={rascunho.ordem} onChange={(e) => mudar({ ordem: e.target.value.replace(/\D/g, '') })} />
+            </label>
+          ) : null}
+          {tipo === 'horas' ? <CampoMarcar rotulo="Usar a data do apontamento" checked={rascunho.apontamento} onChange={(v) => mudar({ apontamento: v })} /> : null}
+          {tipo === 'movimentos' ? <CampoMarcar rotulo="Incluir materiais de terceiros" checked={rascunho.terceiros} onChange={(v) => mudar({ terceiros: v })} /> : null}
+          <LimparFiltros visivel={temFiltro} onClick={() => mudar({ material: SEM_MATERIAL, tipoMaterial: '', motivo: '', centro: '', movimento: '', documento: '', ordem: '' })} />
+        </div>
+      </AdvancedFiltersPanel>
       {popup && 'ordem' in popup ? <CustoOFModal ordem={popup.ordem} onClose={fechar} /> : null}
       {popup && 'perda' in popup ? <PerdaModal linha={popup.perda} onClose={fechar} /> : null}
     </PaginaModulo>

@@ -1,11 +1,13 @@
 import { useCallback, useState } from 'react';
-import { IoCopyOutline, IoCreateOutline, IoDownloadOutline, IoRefreshOutline } from 'react-icons/io5';
+import { IoCopyOutline, IoCreateOutline, IoDownloadOutline, IoFilterOutline, IoRefreshOutline } from 'react-icons/io5';
+import { AdvancedFiltersPanel } from '../../../components/AdvancedFiltersPanel';
 import { Abas, BotaoLinha, BotaoTopo, EstadoLista, PaginaModulo, TopoLista } from '../../../components/ModuloUi';
 import { DataList, DataListItem } from '../../../components/DataList';
 import { ListSearchField } from '../../../components/ListSearchField';
 import { SearchableSelect } from '../../../components/SearchableSelect';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { useToast } from '../../../contexts/ToastContext';
+import { useFiltroPainel } from '../../../hooks/useFiltroPainel';
 import { listarMarkups, listarTaxas, listarTiposCusto, salvarTipoCusto, type MarkupCliente, type TaxaCentro, type TipoCusto } from '../../../services/custoApi';
 import { exportarPlanilha } from '../../../utils/exportarPlanilha';
 import { filterListByTerm } from '../../../utils/filterListByTerm';
@@ -43,11 +45,15 @@ export function TaxasCustoPage() {
 
 function TaxasTab() {
   const { showToast } = useToast();
-  const [mes, setMes] = useState(mesAtual());
+  const painel = useFiltroPainel(
+    () => ({ mes: mesAtual() }),
+    (f) => (mesValido(f.mes) ? null : 'Informe o mês no formato MM/AAAA.'),
+  );
+  const { filtro, setFiltro, rascunho, mudar } = painel;
+  const { mes } = filtro;
   const [busca, setBusca] = useState('');
   const [popup, setPopup] = useState<{ centro: number } | 'duplicar' | null>(null);
-  const valido = mesValido(mes);
-  const buscar = useCallback(() => (valido ? listarTaxas(mes) : Promise.resolve(TAXAS)), [mes, valido]);
+  const buscar = useCallback(() => listarTaxas(mes), [mes]);
   const { dados, carregando, carregar } = useDadosCusto(buscar, TAXAS);
   const linhas = filterListByTerm(dados, busca);
   const centro = popup && popup !== 'duplicar' ? dados.find((c) => c.iD_CCusto === popup.centro) : undefined;
@@ -60,15 +66,9 @@ function TaxasTab() {
 
   return (
     <>
-      <div className="form-grid-3">
-        <label>
-          <span>Taxa vigente em</span>
-          <input inputMode="numeric" placeholder="MM/AAAA" value={mes} onChange={(e) => setMes(mascaraMes(e.target.value))} />
-        </label>
-      </div>
-      {!valido ? <p className="modulo-aviso">Informe o mês no formato MM/AAAA.</p> : null}
-      <TopoLista titulo="Centros de custo" resumo={`${linhas.length} encontrados`}>
+      <TopoLista titulo="Centros de custo" resumo={`${linhas.length} encontrados em ${mes}`}>
         <ListSearchField value={busca} onChange={setBusca} mobileLabel="Centros de custo" placeholder="Pesquisar centro de custo" />
+        <BotaoTopo titulo="Filtros" icone={<IoFilterOutline size={16} />} onClick={painel.abrir} />
         <BotaoTopo titulo="Atualizar" icone={<IoRefreshOutline size={16} />} onClick={() => void carregar()} disabled={carregando} />
         <BotaoTopo titulo="Exportar para Excel" icone={<IoDownloadOutline size={16} />} onClick={() => void exportar()} disabled={linhas.length === 0} />
         <BotaoTopo titulo="Duplicar taxas para outro mês" primario icone={<IoCopyOutline size={16} />} onClick={() => setPopup('duplicar')} />
@@ -98,6 +98,14 @@ function TaxasTab() {
           ))}
         </DataList>
       </EstadoLista>
+      <AdvancedFiltersPanel open={painel.aberto} onClose={painel.fechar} onApply={painel.aplicar}>
+        <div className="form-grid-2">
+          <label>
+            <span>Taxa vigente em</span>
+            <input inputMode="numeric" placeholder="MM/AAAA" value={rascunho.mes} onChange={(e) => mudar({ mes: mascaraMes(e.target.value) })} />
+          </label>
+        </div>
+      </AdvancedFiltersPanel>
       {centro ? <TaxaModal centro={centro} onClose={() => setPopup(null)} onAlterada={() => void carregar()} /> : null}
       {popup === 'duplicar' ? (
         <DuplicarTaxasModal
@@ -106,7 +114,7 @@ function TaxasTab() {
           onFeito={(novo) => {
             setPopup(null);
             if (novo === mes) void carregar();
-            else setMes(novo);
+            else setFiltro({ mes: novo });
           }}
         />
       ) : null}

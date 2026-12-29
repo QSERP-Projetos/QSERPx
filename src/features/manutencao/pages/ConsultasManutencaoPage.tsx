@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { IoCalculatorOutline, IoDownloadOutline, IoRefreshOutline } from 'react-icons/io5';
+import { IoCalculatorOutline, IoDownloadOutline, IoFilterOutline, IoRefreshOutline } from 'react-icons/io5';
+import { AdvancedFiltersPanel } from '../../../components/AdvancedFiltersPanel';
 import { CustomDatePicker } from '../../../components/CustomDatePicker';
 import { DataList, DataListItem } from '../../../components/DataList';
 import { ListSearchField } from '../../../components/ListSearchField';
@@ -19,6 +20,7 @@ import {
   type IndicadorManut,
   type OrdemManutLinha,
 } from '../../../services/manutencaoApi';
+import { useFiltroPainel } from '../../../hooks/useFiltroPainel';
 import { filterListByTerm } from '../../../utils/filterListByTerm';
 import { Abas, BotaoTopo, ConfirmacaoPopup, EstadoLista, PaginaModulo, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 import { OrdemManutencaoModal, type AbaOrdem } from '../components/OrdemManutencaoModal';
@@ -66,7 +68,11 @@ export function ConsultasManutencaoPage() {
   const { showToast } = useToast();
   const { apoio } = useManutencaoApoio();
   const [aba, setAba] = useState<Aba>('historico');
-  const [filtro, setFiltro] = useState(() => ({ de: hoje(-90), ate: hoje(), ident: '' }));
+  const painel = useFiltroPainel(
+    () => ({ de: hoje(-90), ate: hoje(), ident: '' }),
+    (f) => validarPeriodo(f.de, f.ate),
+  );
+  const { filtro, rascunho, mudar } = painel;
   const [busca, setBusca] = useState('');
   const [dados, setDados] = useState<Dados>({ aba: 'historico', ...VAZIO });
   const [carregando, setCarregando] = useState(true);
@@ -74,13 +80,12 @@ export function ConsultasManutencaoPage() {
   const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
   const pedido = useRef(0);
 
-  const erroPeriodo = validarPeriodo(filtro.de, filtro.ate);
   const precisaMaquina = aba === 'agenda';
   const faltaMaquina = precisaMaquina && !filtro.ident;
 
   const carregar = useCallback(async () => {
     const atual = ++pedido.current;
-    if (erroPeriodo || faltaMaquina) {
+    if (faltaMaquina) {
       setDados({ aba, ...VAZIO });
       setCarregando(false);
       return;
@@ -107,7 +112,7 @@ export function ConsultasManutencaoPage() {
     } finally {
       if (atual === pedido.current) setCarregando(false);
     }
-  }, [aba, erroPeriodo, faltaMaquina, filtro, showToast]);
+  }, [aba, faltaMaquina, filtro, showToast]);
 
   useEffect(() => {
     void carregar();
@@ -223,31 +228,11 @@ export function ConsultasManutencaoPage() {
           }}
           rotulo="Consultas de manutenção"
         />
-        <div className="form-grid-3 modulo-filtros">
-          <label>
-            <span>Data início</span>
-            <CustomDatePicker value={filtro.de} onChange={(v) => setFiltro((f) => ({ ...f, de: v }))} />
-          </label>
-          <label>
-            <span>Data fim</span>
-            <CustomDatePicker value={filtro.ate} onChange={(v) => setFiltro((f) => ({ ...f, ate: v }))} />
-          </label>
-          <label>
-            <span>{precisaMaquina ? 'Máquina ou equipamento *' : 'Máquina ou equipamento'}</span>
-            <SearchableSelect
-              value={filtro.ident}
-              onChange={(v) => setFiltro((f) => ({ ...f, ident: v }))}
-              options={[{ value: '', label: precisaMaquina ? 'Selecione' : 'Todas' }, ...opcoesEquipamentos(apoio.equipamentos)]}
-              ariaLabel="Máquina ou equipamento"
-            />
-          </label>
-        </div>
-        {erroPeriodo ? <p className="modulo-aviso">{erroPeriodo}</p> : null}
-
-        <TopoLista titulo={TITULOS[aba]} resumo={`${total} encontrados`}>
+        <TopoLista titulo={TITULOS[aba]} resumo={`${total} de ${filtro.de} a ${filtro.ate}`}>
           <ListSearchField value={busca} onChange={setBusca} mobileLabel="Consultas" placeholder="Pesquisar na consulta" />
+          <BotaoTopo titulo="Filtros" icone={<IoFilterOutline size={16} />} onClick={painel.abrir} />
           <BotaoTopo titulo="Atualizar" icone={<IoRefreshOutline size={16} />} onClick={() => void carregar()} disabled={carregando} />
-          {aba === 'custos' ? <BotaoTopo titulo="Calcular custos" icone={<IoCalculatorOutline size={16} />} onClick={recalcular} disabled={Boolean(erroPeriodo)} /> : null}
+          {aba === 'custos' ? <BotaoTopo titulo="Calcular custos" icone={<IoCalculatorOutline size={16} />} onClick={recalcular} /> : null}
           <BotaoTopo titulo="Exportar para Excel" icone={<IoDownloadOutline size={16} />} onClick={() => void exportar()} disabled={total === 0} />
         </TopoLista>
 
@@ -255,7 +240,7 @@ export function ConsultasManutencaoPage() {
           carregando={carregando}
           textoCarregando="Carregando consulta..."
           vazio={total === 0}
-          textoVazio={faltaMaquina ? 'Escolha a máquina para ver a consulta.' : 'Nenhum registro encontrado.'}
+          textoVazio={faltaMaquina ? 'Escolha a máquina nos filtros para ver a consulta.' : 'Nenhum registro encontrado.'}
         >
           {aba === 'historico' ? (
             <DataList ariaLabel="Histórico de manutenções">
@@ -377,6 +362,28 @@ export function ConsultasManutencaoPage() {
           ) : null}
         </EstadoLista>
       </section>
+
+      <AdvancedFiltersPanel open={painel.aberto} onClose={painel.fechar} onApply={painel.aplicar}>
+        <div className="form-grid-2">
+          <label>
+            <span>Data início</span>
+            <CustomDatePicker value={rascunho.de} onChange={(v) => mudar({ de: v })} />
+          </label>
+          <label>
+            <span>Data fim</span>
+            <CustomDatePicker value={rascunho.ate} onChange={(v) => mudar({ ate: v })} />
+          </label>
+          <label>
+            <span>{precisaMaquina ? 'Máquina ou equipamento *' : 'Máquina ou equipamento'}</span>
+            <SearchableSelect
+              value={rascunho.ident}
+              onChange={(v) => mudar({ ident: v })}
+              options={[{ value: '', label: precisaMaquina ? 'Selecione' : 'Todas' }, ...opcoesEquipamentos(apoio.equipamentos)]}
+              ariaLabel="Máquina ou equipamento"
+            />
+          </label>
+        </div>
+      </AdvancedFiltersPanel>
 
       {selecionada ? (
         <OrdemManutencaoModal

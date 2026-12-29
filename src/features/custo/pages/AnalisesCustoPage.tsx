@@ -1,10 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { IoAddOutline, IoCopyOutline, IoCreateOutline, IoDownloadOutline, IoRefreshCircleOutline, IoRefreshOutline, IoSyncOutline, IoTrashOutline } from 'react-icons/io5';
+import { IoAddOutline, IoCopyOutline, IoCreateOutline, IoDownloadOutline, IoFilterOutline, IoRefreshCircleOutline, IoRefreshOutline, IoSyncOutline, IoTrashOutline } from 'react-icons/io5';
+import { AdvancedFiltersPanel } from '../../../components/AdvancedFiltersPanel';
 import { BotaoLinha, BotaoTopo, ConfirmacaoPopup, EstadoLista, PaginaModulo, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 import { DataList, DataListItem, DataListSortBar } from '../../../components/DataList';
 import { ListSearchField } from '../../../components/ListSearchField';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { useToast } from '../../../contexts/ToastContext';
+import { useFiltroPainel } from '../../../hooks/useFiltroPainel';
 import { useOrdenacao } from '../../../hooks/useOrdenacao';
 import { excluirAnalise, listarAnalises, listarMarkups, obterApoioCusto, type AnaliseResumo, type MarkupCliente } from '../../../services/custoApi';
 import { exportarPlanilha } from '../../../utils/exportarPlanilha';
@@ -24,13 +26,15 @@ export function AnalisesCustoPage() {
   const { showToast } = useToast();
   const { dados: apoio, carregando: carregandoApoio } = useDadosCusto(obterApoioCusto, APOIO_VAZIO);
   const { dados: markups } = useDadosCusto(listarMarkups, MARKUPS);
-  const [filtro, setFiltro] = useState(() => ({ material: SEM_MATERIAL, base: '1', de: hoje(-365), ate: hoje(365) }));
+  const painel = useFiltroPainel(
+    () => ({ material: SEM_MATERIAL, base: '1', de: hoje(-365), ate: hoje(365) }),
+    (f) => validarPeriodo(f.de, f.ate),
+  );
+  const { filtro, rascunho, mudar } = painel;
   const [popup, setPopup] = useState<{ tipo: 'analise'; num: number | null } | { tipo: 'duplicar'; analise: AnaliseResumo } | { tipo: 'atualizar'; analise: AnaliseResumo | null } | null>(null);
   const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
-  const mudar = (parte: Partial<typeof filtro>) => setFiltro((f) => ({ ...f, ...parte }));
-  const erroPeriodo = validarPeriodo(filtro.de, filtro.ate);
   const produto = filtro.material.codigo;
-  const buscar = useMemo(() => (erroPeriodo ? null : () => listarAnalises({ codigo_Produto: produto, data_De: filtro.de, data_Ate: filtro.ate, data_Base: filtro.base })), [erroPeriodo, filtro.ate, filtro.base, filtro.de, produto]);
+  const buscar = useMemo(() => () => listarAnalises({ codigo_Produto: produto, data_De: filtro.de, data_Ate: filtro.ate, data_Base: filtro.base }), [filtro.ate, filtro.base, filtro.de, produto]);
   const { dados, carregando, carregar } = useDadosCusto(buscar, VAZIO);
   const lista = useOrdenacao(dados, CAMPOS, 'numero', 'desc');
   const fechar = useCallback(() => setPopup(null), []);
@@ -71,27 +75,9 @@ export function AnalisesCustoPage() {
   return (
     <PaginaModulo titulo="Análise de Custo" descricao="Composição, processo, taxas e preço de venda de cada produto em um só lugar.">
       <section className="clientes-panel list-layout-panel">
-        <div className="form-grid-3">
-          <FiltroMaterial rotulo="Produto" valor={filtro.material} onChange={(m) => mudar({ material: m })} />
-          <FiltroOpcoes
-            rotulo="Período pela"
-            valor={filtro.base}
-            onChange={(v) => mudar({ base: v })}
-            todos={null}
-            opcoes={[
-              { value: '1', label: 'Data de vigência' },
-              { value: '2', label: 'Data da revisão' },
-            ]}
-          />
-          <span className="modulo-quebra" />
-          <FiltroData rotulo="Data início" valor={filtro.de} onChange={(v) => mudar({ de: v })} />
-          <FiltroData rotulo="Data fim" valor={filtro.ate} onChange={(v) => mudar({ ate: v })} />
-          <LimparFiltros visivel={Boolean(produto)} onClick={() => mudar({ material: SEM_MATERIAL })} />
-        </div>
-        {erroPeriodo ? <p className="modulo-aviso">{erroPeriodo}</p> : null}
-
-        <TopoLista titulo="Análises" resumo={`${lista.visiveis.length} encontradas`}>
+        <TopoLista titulo="Análises" resumo={`${lista.visiveis.length} de ${filtro.de} a ${filtro.ate}`}>
           <ListSearchField value={lista.busca} onChange={lista.setBusca} mobileLabel="Análises" placeholder="Pesquisar produto ou cliente" />
+          <BotaoTopo titulo="Filtros" icone={<IoFilterOutline size={16} />} onClick={painel.abrir} />
           <BotaoTopo titulo="Atualizar" icone={<IoRefreshOutline size={16} />} onClick={() => void carregar()} disabled={carregando} />
           <BotaoTopo titulo="Exportar para Excel" icone={<IoDownloadOutline size={16} />} onClick={() => void exportar()} disabled={lista.visiveis.length === 0} />
           <BotaoTopo titulo="Atualizar valores do período" icone={<IoRefreshCircleOutline size={16} />} onClick={() => setPopup({ tipo: 'atualizar', analise: null })} />
@@ -142,6 +128,24 @@ export function AnalisesCustoPage() {
           </div>
         </EstadoLista>
       </section>
+      <AdvancedFiltersPanel open={painel.aberto} onClose={painel.fechar} onApply={painel.aplicar}>
+        <div className="form-grid-2">
+          <FiltroMaterial rotulo="Produto" valor={rascunho.material} onChange={(m) => mudar({ material: m })} />
+          <FiltroOpcoes
+            rotulo="Período pela"
+            valor={rascunho.base}
+            onChange={(v) => mudar({ base: v })}
+            todos={null}
+            opcoes={[
+              { value: '1', label: 'Data de vigência' },
+              { value: '2', label: 'Data da revisão' },
+            ]}
+          />
+          <FiltroData rotulo="Data início" valor={rascunho.de} onChange={(v) => mudar({ de: v })} />
+          <FiltroData rotulo="Data fim" valor={rascunho.ate} onChange={(v) => mudar({ ate: v })} />
+          <LimparFiltros visivel={Boolean(rascunho.material.codigo)} onClick={() => mudar({ material: SEM_MATERIAL })} />
+        </div>
+      </AdvancedFiltersPanel>
       {popup?.tipo === 'analise' ? <AnaliseModal key={popup.num ?? 'nova'} num={popup.num} apoio={apoio} markups={markups} onClose={fechar} onGravada={() => void carregar()} /> : null}
       {popup?.tipo === 'duplicar' ? (
         <DuplicarAnaliseModal

@@ -1,10 +1,12 @@
 import { useCallback, useMemo, useState } from 'react';
-import { IoAddOutline, IoCreateOutline, IoDownloadOutline, IoPricetagsOutline, IoRefreshOutline, IoTrashOutline } from 'react-icons/io5';
+import { IoAddOutline, IoCreateOutline, IoDownloadOutline, IoFilterOutline, IoPricetagsOutline, IoRefreshOutline, IoTrashOutline } from 'react-icons/io5';
+import { AdvancedFiltersPanel } from '../../../components/AdvancedFiltersPanel';
 import { BotaoLinha, BotaoTopo, ConfirmacaoPopup, EstadoLista, PaginaModulo, TopoLista, type Confirmacao } from '../../../components/ModuloUi';
 import { DataList, DataListItem, DataListSortBar } from '../../../components/DataList';
 import { ListSearchField } from '../../../components/ListSearchField';
 import { StatusBadge } from '../../../components/StatusBadge';
 import { useToast } from '../../../contexts/ToastContext';
+import { useFiltroPainel } from '../../../hooks/useFiltroPainel';
 import { useOrdenacao } from '../../../hooks/useOrdenacao';
 import { excluirImportacao, listarImportacoes, obterApoioCusto, type ProcessoImportacao } from '../../../services/custoApi';
 import { exportarPlanilha } from '../../../utils/exportarPlanilha';
@@ -21,12 +23,14 @@ const CAMPOS = { data: (p: ProcessoImportacao) => instante(p.data_Processo), cod
 export function ImportacaoCustoPage() {
   const { showToast } = useToast();
   const { dados: apoio, carregar: carregarApoio } = useDadosCusto(obterApoioCusto, APOIO_VAZIO);
-  const [filtro, setFiltro] = useState(() => ({ situacao: '', de: hoje(-365), ate: hoje() }));
+  const painel = useFiltroPainel(
+    () => ({ situacao: '', de: hoje(-365), ate: hoje() }),
+    (f) => validarPeriodo(f.de, f.ate),
+  );
+  const { filtro, rascunho, mudar } = painel;
   const [popup, setPopup] = useState<{ id: number | null } | 'tipos' | null>(null);
   const [confirmacao, setConfirmacao] = useState<Confirmacao | null>(null);
-  const mudar = (parte: Partial<typeof filtro>) => setFiltro((f) => ({ ...f, ...parte }));
-  const erroPeriodo = validarPeriodo(filtro.de, filtro.ate);
-  const buscar = useMemo(() => (erroPeriodo ? null : () => listarImportacoes({ situacao: filtro.situacao, data_De: filtro.de, data_Ate: filtro.ate })), [erroPeriodo, filtro]);
+  const buscar = useMemo(() => () => listarImportacoes({ situacao: filtro.situacao, data_De: filtro.de, data_Ate: filtro.ate }), [filtro]);
   const { dados, carregando, carregar } = useDadosCusto(buscar, VAZIO);
   const lista = useOrdenacao(dados, CAMPOS, 'data', 'desc');
   const fechar = useCallback(() => setPopup(null), []);
@@ -56,22 +60,9 @@ export function ImportacaoCustoPage() {
   return (
     <PaginaModulo titulo="Processos de Importação" descricao="Lançamentos, documentos e rateio no custo médio dos materiais importados.">
       <section className="clientes-panel list-layout-panel">
-        <div className="form-grid-3">
-          <FiltroOpcoes
-            rotulo="Situação"
-            valor={filtro.situacao}
-            onChange={(v) => mudar({ situacao: v })}
-            opcoes={[
-              { value: '0', label: 'Em elaboração' },
-              { value: '1', label: 'Confirmado' },
-            ]}
-          />
-          <FiltroData rotulo="Data início" valor={filtro.de} onChange={(v) => mudar({ de: v })} />
-          <FiltroData rotulo="Data fim" valor={filtro.ate} onChange={(v) => mudar({ ate: v })} />
-        </div>
-        {erroPeriodo ? <p className="modulo-aviso">{erroPeriodo}</p> : null}
-        <TopoLista titulo="Processos" resumo={`${lista.visiveis.length} encontrados`}>
+        <TopoLista titulo="Processos" resumo={`${lista.visiveis.length} de ${filtro.de} a ${filtro.ate}`}>
           <ListSearchField value={lista.busca} onChange={lista.setBusca} mobileLabel="Processos" placeholder="Pesquisar processo, pedido ou fornecedor" />
+          <BotaoTopo titulo="Filtros" icone={<IoFilterOutline size={16} />} onClick={painel.abrir} />
           <BotaoTopo titulo="Atualizar" icone={<IoRefreshOutline size={16} />} onClick={() => void carregar()} disabled={carregando} />
           <BotaoTopo titulo="Exportar para Excel" icone={<IoDownloadOutline size={16} />} onClick={() => void exportar()} disabled={lista.visiveis.length === 0} />
           <BotaoTopo titulo="Tipos de lançamento" icone={<IoPricetagsOutline size={16} />} onClick={() => setPopup('tipos')} />
@@ -117,6 +108,21 @@ export function ImportacaoCustoPage() {
           </div>
         </EstadoLista>
       </section>
+      <AdvancedFiltersPanel open={painel.aberto} onClose={painel.fechar} onApply={painel.aplicar}>
+        <div className="form-grid-2">
+          <FiltroOpcoes
+            rotulo="Situação"
+            valor={rascunho.situacao}
+            onChange={(v) => mudar({ situacao: v })}
+            opcoes={[
+              { value: '0', label: 'Em elaboração' },
+              { value: '1', label: 'Confirmado' },
+            ]}
+          />
+          <FiltroData rotulo="Data início" valor={rascunho.de} onChange={(v) => mudar({ de: v })} />
+          <FiltroData rotulo="Data fim" valor={rascunho.ate} onChange={(v) => mudar({ ate: v })} />
+        </div>
+      </AdvancedFiltersPanel>
       {popup === 'tipos' ? <TiposLancamentoModal tipos={apoio.lancamentos} onClose={fechar} onAlterado={carregarApoio} /> : popup ? <ImportacaoModal key={popup.id ?? 'novo'} id={popup.id} tipos={apoio.lancamentos} onClose={fechar} onAlterado={() => void carregar()} /> : null}
       <ConfirmacaoPopup dados={confirmacao} onClose={() => setConfirmacao(null)} />
     </PaginaModulo>

@@ -4838,13 +4838,38 @@ select.module-input-error,
 }
 
 .modulo-page .list-layout-panel > .data-cards-region,
-.modulo-page .list-layout-panel > .data-list {
+.modulo-page .list-layout-panel > .data-list-card,
+.modulo-page .list-layout-panel > .modulo-parametros {
   flex: 1 1 auto;
   min-height: 0;
 }
 
-.modulo-page .list-layout-panel > .data-list {
+.modulo-page .filters-panel .form-grid-2 label > span:first-child {
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.modulo-page .filters-panel .form-grid-2 label > input:not([type="checkbox"]),
+.modulo-page .filters-panel .date-picker__control input {
+  padding-left: 12px;
+}
+
+/* Em janela baixa o painel rola inteiro, para a lista nunca ficar espremida. */
+.modulo-page .list-layout-panel {
+  overflow-y: auto;
+}
+
+.modulo-page .list-layout-panel > .data-cards-region,
+.modulo-page .list-layout-panel > .data-list-card {
+  min-height: 240px;
+}
+
+.modulo-page .list-layout-panel > .modulo-parametros {
   overflow: auto;
+  align-content: start;
 }
 
 .modulo-page .data-list__status {
