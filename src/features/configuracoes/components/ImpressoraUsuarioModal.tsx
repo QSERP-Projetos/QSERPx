@@ -3,7 +3,6 @@ import {
   IoCheckmarkDoneOutline,
   IoPrintOutline,
   IoRefreshOutline,
-  IoSettingsOutline,
   IoStar,
   IoStarOutline,
   IoWifiOutline,
@@ -24,12 +23,10 @@ import {
 export function ImpressoraUsuarioModal({
   open,
   onClose,
-  onOpenCadastroImpressoras,
   onChanged,
 }: {
   open: boolean;
   onClose: () => void;
-  onOpenCadastroImpressoras?: () => void;
   onChanged?: () => void;
 }) {
   const { showToast, showAlert } = useToast();
@@ -74,15 +71,15 @@ export function ImpressoraUsuarioModal({
   const padraoA4 = dados?.impressoras.find((i) => i.idImpressora === dados.padraoA4Id);
   const padraoEtq = dados?.impressoras.find((i) => i.idImpressora === dados.padraoEtiquetaId);
 
-  const handleMarcarPadrao = async (imp: ImpressoraDto) => {
+  const handleAlternarPadrao = async (imp: ImpressoraDto) => {
     setSavingId(imp.idImpressora);
     try {
-      const msg = await definirImpressoraPadraoUsuario(imp.idImpressora);
+      const msg = await definirImpressoraPadraoUsuario(imp.idImpressora, !imp.padraoUsuario);
       showToast(msg, 'success');
       await carregar();
       onChanged?.();
     } catch (err: any) {
-      showAlert(err?.message || 'Erro ao definir impressora padrão.', { variant: 'error' });
+      showAlert(err?.message || 'Erro ao atualizar impressora padrão.', { variant: 'error' });
     } finally {
       setSavingId(null);
     }
@@ -134,11 +131,15 @@ export function ImpressoraUsuarioModal({
           <div className="form-grid-2">
             <div className="fat-summary-box">
               <span className="fat-hint-text">Padrão A4 (Relatórios)</span>
-              <strong>{padraoA4 ? `${padraoA4.nomeImpressora} (${padraoA4.caminhoRede})` : 'Nenhuma definida'}</strong>
+              <strong title={padraoA4 ? padraoA4.nomeImpressora : undefined}>
+                {padraoA4 ? padraoA4.nomeImpressora : 'Nenhuma definida'}
+              </strong>
             </div>
             <div className="fat-summary-box">
               <span className="fat-hint-text">Padrão Etiquetas (Argox / Zebra)</span>
-              <strong>{padraoEtq ? `${padraoEtq.nomeImpressora} (${padraoEtq.caminhoRede})` : 'Nenhuma definida'}</strong>
+              <strong title={padraoEtq ? padraoEtq.nomeImpressora : undefined}>
+                {padraoEtq ? padraoEtq.nomeImpressora : 'Nenhuma definida'}
+              </strong>
             </div>
           </div>
 
@@ -192,11 +193,12 @@ export function ImpressoraUsuarioModal({
                       <button
                         type="button"
                         className={imp.padraoUsuario ? 'secondary-button' : 'primary-button'}
-                        disabled={imp.padraoUsuario || savingId === imp.idImpressora}
-                        onClick={() => void handleMarcarPadrao(imp)}
+                        title={imp.padraoUsuario ? 'Clique para desmarcar esta impressora como padrão' : 'Definir como impressora padrão'}
+                        disabled={savingId === imp.idImpressora}
+                        onClick={() => void handleAlternarPadrao(imp)}
                       >
                         {imp.padraoUsuario ? <IoStar size={16} /> : <IoStarOutline size={16} />}
-                        {imp.padraoUsuario ? 'Padrão atual' : 'Definir padrão'}
+                        {imp.padraoUsuario ? 'Desmarcar padrão' : 'Definir padrão'}
                       </button>
                     </>
                   }
@@ -207,19 +209,6 @@ export function ImpressoraUsuarioModal({
         </div>
 
         <footer className="modal-card__footer">
-          {onOpenCadastroImpressoras ? (
-            <button
-              type="button"
-              className="secondary-button"
-              onClick={() => {
-                onClose();
-                onOpenCadastroImpressoras();
-              }}
-            >
-              <IoSettingsOutline size={16} />
-              Cadastrar / gerenciar impressoras
-            </button>
-          ) : null}
           <button type="button" className="primary-button modal-card__close" onClick={onClose}>
             <IoCheckmarkDoneOutline size={16} />
             Concluir

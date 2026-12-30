@@ -111,17 +111,17 @@ export async function obterImpressorasUsuario(): Promise<ImpressorasUsuarioRespo
   return resp.data;
 }
 
-export async function definirImpressoraPadraoUsuario(idImpressora: number): Promise<string> {
+export async function definirImpressoraPadraoUsuario(idImpressora: number, padrao = true): Promise<string> {
   const { baseUrl, headers, codigoEmpresa, usuario } = getCtx();
   const resp = await apiManager.makeApiCall<{ sucesso: boolean; mensagem: string }>(
     `${baseUrl}/api/v1/impressoras/usuario/padrao`,
     ApiCallType.POST,
     headers,
     {},
-    { codigoEmpresa, codigoUsuario: usuario, idImpressora },
+    { codigoEmpresa, codigoUsuario: usuario, idImpressora, padrao },
   );
   if (!resp.succeeded || !resp.data) {
-    throw new Error(extractError(resp, 'Erro ao definir impressora padrão.'));
+    throw new Error(extractError(resp, padrao ? 'Erro ao definir impressora padrão.' : 'Erro ao desmarcar impressora padrão.'));
   }
   return resp.data.mensagem;
 }

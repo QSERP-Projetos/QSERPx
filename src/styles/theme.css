@@ -3472,6 +3472,26 @@ select.module-input-error,
   color: var(--color-muted);
 }
 
+.fat-summary-box {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border-soft);
+  background: var(--color-surface-alt);
+}
+
+.fat-summary-box strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.92rem;
+  color: var(--color-text);
+}
+
 .fat-warning-box {
   display: flex;
   align-items: flex-start;

@@ -50,7 +50,6 @@ type SidebarProps = {
   canOpenConfigScreen: boolean;
   onOpenConfigScreen: () => void;
   onOpenImpressoraModal: () => void;
-  onOpenImpressorasPage: () => void;
   onShowInfo?: (message: string) => void;
   /** Indica se a transação corresponde à tela aberta no momento (destaca o item no menu). */
   isTransactionActive?: (transactionCode: string, title: string) => boolean;
@@ -117,7 +116,6 @@ export function Sidebar({
   canOpenConfigScreen,
   onOpenConfigScreen,
   onOpenImpressoraModal,
-  onOpenImpressorasPage,
   onShowInfo,
   isTransactionActive,
 }: SidebarProps) {
@@ -288,11 +286,6 @@ export function Sidebar({
     onOpenImpressoraModal();
   };
 
-  const handleOpenImpressorasPage = () => {
-    setActiveFlyout(null);
-    onOpenImpressorasPage();
-  };
-
   const handleNavigate = (code: string, title: string) => {
     onNavigateTransaction(code, title);
     setActiveFlyout(null);
@@ -316,13 +309,6 @@ export function Sidebar({
           <button className={buttonClass} type="button" onClick={handleOpenImpressoraModal}>
             <span className="nav-link__title">Impressora</span>
             <span className="nav-link__value">Padrão</span>
-          </button>
-        </li>
-
-        <li>
-          <button className={buttonClass} type="button" onClick={handleOpenImpressorasPage}>
-            <span className="nav-link__title">Impressoras</span>
-            <span className="nav-link__value">Cadastro</span>
           </button>
         </li>
 

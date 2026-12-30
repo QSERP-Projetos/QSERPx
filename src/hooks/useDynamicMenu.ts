@@ -22,6 +22,25 @@ const menuConfigs = [
   { id: 'seguranca', title: 'Segurança', icon: 'shield-checkmark-outline', code: 'SEG' },
 ];
 
+const extractTransactionItems = (raw: any): any[] => {
+  if (Array.isArray(raw)) return raw;
+  if (Array.isArray(raw?.transacoes)) return raw.transacoes;
+  if (Array.isArray(raw?.data)) return raw.data;
+  return [];
+};
+
+const hasTransactionCode = (items: any[], targetCode: string): boolean => {
+  const normalizedTarget = targetCode.trim().toUpperCase();
+  return items.some((item: any) => {
+    const code = String(
+      item?.codigo_Transacao ?? item?.Codigo_Transacao ?? item?.codigo_transacao ?? '',
+    )
+      .trim()
+      .toUpperCase();
+    return code === normalizedTarget;
+  });
+};
+
 const normalizeDashboardTitle = (rawTitle: string) => {
   const sanitized = String(rawTitle || '')
     .replace(/^\s*dashboard\s*[-:/]?\s*/i, '')
@@ -93,37 +112,71 @@ export const useDynamicMenu = () => {
         if (!mounted) return;
 
         const nivel = GlobalConfig.getNivelUsuario() ?? 0;
-        if (nivel >= 9) {
-          if (GlobalConfig.getTipoLicenca() !== 'Teste') {
-            const qsAtualizaMenu: MenuItem = {
-              id: 'qs-atualiza',
-              title: 'QS Atualiza',
-              icon: 'cloud-download-outline',
-              transactionCode: 'QSA',
-              subitems: [
-                { title: 'Configuração URL', transactionCode: 'QSA001' },
-                { title: 'Versões', transactionCode: 'QSA002' },
-              ],
-            };
+        const cachedTransactions = GlobalConfig.getListaTransacaoUsuarioQSERPx();
+        let possuiCfg010 = hasTransactionCode(cachedTransactions, 'CFG010');
+        let possuiSeg001 = hasTransactionCode(cachedTransactions, 'SEG001');
 
-            const alreadyHasQsAtualiza = loaded.some((item) => item.id === 'qs-atualiza');
-            if (!alreadyHasQsAtualiza) {
-              loaded.push(qsAtualizaMenu);
+        const precisaCfg010 = nivel < 9 && !possuiCfg010 && GlobalConfig.getTipoLicenca() !== 'Teste';
+        const precisaSeg001 = nivel < 9 && !possuiSeg001;
+
+        if (precisaCfg010 || precisaSeg001) {
+          const checkTransacao = async (code: string): Promise<boolean> => {
+            try {
+              const resp = await obterUsuariosTransacoesSistemaCall(baseUrl, token, usuario, code, false);
+              if (!resp.succeeded) return false;
+              return hasTransactionCode(extractTransactionItems(resp.jsonBody ?? resp.data), code);
+            } catch {
+              return false;
             }
+          };
+
+          const [cfg010Ok, seg001Ok] = await Promise.all([
+            precisaCfg010 ? checkTransacao('CFG010') : Promise.resolve(possuiCfg010),
+            precisaSeg001 ? checkTransacao('SEG001') : Promise.resolve(possuiSeg001),
+          ]);
+          if (!mounted) return;
+          possuiCfg010 = cfg010Ok;
+          possuiSeg001 = seg001Ok;
+        }
+
+        if ((nivel >= 9 || possuiCfg010) && GlobalConfig.getTipoLicenca() !== 'Teste') {
+          const qsAtualizaMenu: MenuItem = {
+            id: 'qs-atualiza',
+            title: 'QS Atualiza',
+            icon: 'cloud-download-outline',
+            transactionCode: 'QSA',
+            subitems: [
+              { title: 'Configuração URL', transactionCode: 'QSA001' },
+              { title: 'Versões', transactionCode: 'QSA002' },
+            ],
+          };
+
+          const alreadyHasQsAtualiza = loaded.some((item) => item.id === 'qs-atualiza');
+          if (!alreadyHasQsAtualiza) {
+            loaded.push(qsAtualizaMenu);
           }
+        }
+
+        if (nivel >= 9 || possuiSeg001) {
+          const securitySubitems = [
+            ...(nivel >= 9
+              ? [
+                  { title: 'Usuários', transactionCode: 'SEG001' },
+                  { title: 'Tipo de Apontamento', transactionCode: 'SEG002' },
+                  { title: 'Sessões', transactionCode: 'CFG008' },
+                  { title: 'Parâmetros Gerais', transactionCode: 'CFG009' },
+                  { title: 'Histórico de Alterações', transactionCode: 'CFG007' },
+                ]
+              : []),
+            { title: 'Impressoras', transactionCode: 'BAS004' },
+          ];
 
           const securityMenu: MenuItem = {
             id: 'seguranca',
             title: 'Segurança',
             icon: 'shield-checkmark-outline',
             transactionCode: 'SEG',
-            subitems: [
-              { title: 'Usuários', transactionCode: 'SEG001' },
-              { title: 'Tipo de Apontamento', transactionCode: 'SEG002' },
-              { title: 'Sessões', transactionCode: 'CFG008' },
-              { title: 'Parâmetros Gerais', transactionCode: 'CFG009' },
-              { title: 'Histórico de Alterações', transactionCode: 'CFG007' },
-            ],
+            subitems: securitySubitems,
           };
 
           const existingIndex = loaded.findIndex((item) => item.id === 'seguranca' || item.title === 'Segurança');
@@ -131,7 +184,11 @@ export const useDynamicMenu = () => {
             const existing = loaded[existingIndex];
             const merged = [...existing.subitems];
             for (const manual of securityMenu.subitems) {
-              const hasManual = merged.some((current) => current.transactionCode === manual.transactionCode);
+              const hasManual = merged.some(
+                (current) =>
+                  String(current.transactionCode || '').trim().toUpperCase() ===
+                  String(manual.transactionCode || '').trim().toUpperCase(),
+              );
               if (!hasManual) merged.push(manual);
             }
             loaded[existingIndex] = { ...existing, subitems: merged };
@@ -251,14 +308,16 @@ export const useDynamicMenu = () => {
           }
         }
 
-        // Oculta a opção Almoxarifado (em desenvolvimento) e exibe o módulo Básico apenas com as transações permitidas
+        // Oculta a opção Almoxarifado (em desenvolvimento) e garante que BAS004/Impressoras fique apenas em Segurança
         const menusFiltrados = menusComDocumentos
           .map((menu) => ({
             ...menu,
             subitems: menu.subitems.filter((sub) => {
               const titleNorm = String(sub.title || '').trim().toLowerCase();
               const codeNorm = String(sub.transactionCode || '').trim().toUpperCase();
-              return !titleNorm.includes('almoxarif') && codeNorm !== 'ALM';
+              if (titleNorm.includes('almoxarif') || codeNorm === 'ALM') return false;
+              if (codeNorm === 'BAS004' && menu.id !== 'seguranca' && menu.transactionCode !== 'SEG') return false;
+              return true;
             }),
           }))
           .filter((menu) => menu.subitems.length > 0);

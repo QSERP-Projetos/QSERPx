@@ -124,6 +124,9 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
     DOC004: ROUTES.fiscalRecebimento,
     FIS001: ROUTES.fiscalAliquotasLote,
     MAN001: ROUTES.manutencaoOrdens,
+    QSA001: ROUTES.qsAtualiza,
+    QSA002: ROUTES.qsAtualizaVersoes,
+    BAS004: ROUTES.impressoras,
   };
 
   const dashboardRouteByTitle =
@@ -205,7 +208,8 @@ const resolveRouteFromTransaction = (transactionCode: string, title: string): st
       : undefined) ||
     (normalizedTitle.includes('ficha') && normalizedTitle.includes('inspec') && normalizedTitle.includes('receb')
       ? ROUTES.qualidadeFichaRecebimento
-      : undefined);
+      : undefined) ||
+    (normalizedTitle.includes('impressora') ? ROUTES.impressoras : undefined);
 
   return dashboardRouteByTitle || routeByCode || routeByTitle;
 };

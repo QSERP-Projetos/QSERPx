@@ -12,6 +12,7 @@ import {
 } from 'react-icons/io5';
 import { ROUTES } from '../../../constants/routes';
 import { useToast } from '../../../contexts/ToastContext';
+import { useTransactionAccess } from '../../../hooks/useTransactionAccess';
 import { ListSearchField } from '../../../components/ListSearchField';
 import { DataList, DataListItem, DataListSortBar } from '../../../components/DataList';
 import { StatusBadge } from '../../../components/StatusBadge';
@@ -34,6 +35,7 @@ export function ImpressorasPage() {
   const navigate = useNavigate();
   const { showToast, showAlert } = useToast();
   const obrig = useRequiredFields();
+  const permissaoStatus = useTransactionAccess('SEG001', 'Impressoras', true);
 
   const [rows, setRows] = useState<ImpressoraDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -79,8 +81,9 @@ export function ImpressorasPage() {
   }, [showAlert]);
 
   useEffect(() => {
+    if (permissaoStatus !== 'autorizado') return;
     void carregar();
-  }, [carregar]);
+  }, [carregar, permissaoStatus]);
 
   const handleSort = (field: SortField) => {
     if (field === sortField) setSortDirection((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -214,6 +217,20 @@ export function ImpressorasPage() {
       setSaving(false);
     }
   };
+
+  if (permissaoStatus === 'verificando') {
+    return (
+      <main className="clientes-page list-layout-page">
+        <section className="clientes-panel list-layout-panel">
+          <p className="module-empty">Verificando permissão de acesso...</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (permissaoStatus === 'negado') {
+    return null;
+  }
 
   return (
     <main className="clientes-page list-layout-page">

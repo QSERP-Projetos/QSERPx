@@ -421,10 +421,6 @@ export function AppShellLayout() {
             setMobileNavOpen(false);
             setImpressoraModalOpen(true);
           }}
-          onOpenImpressorasPage={() => {
-            setMobileNavOpen(false);
-            navigate(ROUTES.impressoras);
-          }}
           onShowInfo={(message) => showToast(message, 'info')}
           isTransactionActive={isTransactionActive}
           isHomeActive={isHomeRoute}
@@ -594,10 +590,6 @@ export function AppShellLayout() {
       <ImpressoraUsuarioModal
         open={impressoraModalOpen}
         onClose={() => setImpressoraModalOpen(false)}
-        onOpenCadastroImpressoras={() => {
-          setImpressoraModalOpen(false);
-          navigate(ROUTES.impressoras);
-        }}
       />
 
     </div>
