@@ -1,8 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 const legacyUrl = 'https://tcguggbxeuafwjhemqyb.supabase.co';
-const legacyAnonKey =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRjZ3VnZ2J4ZXVhZndqaGVtcXliIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NDEwMTQ5NDcsImV4cCI6MjA1NjU5MDk0N30.eSL6dQUucsJ5Zuyj-IoFDs06h9XIeogA-UgtHRGdZlg';
+const legacyAnonKey = 'sb_publishable_JuDEXQp3Od3IfvhYZqQ9hw_6cPoeJEG';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || legacyUrl;
 const SUPABASE_ANON_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || legacyAnonKey;

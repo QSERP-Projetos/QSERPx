@@ -10,7 +10,12 @@ import {
   obterUsuariosTransacoesSistemaCall,
   usuarioDetalheCall,
 } from './apiCalls';
-import { buscaLicencaCliente, licencaPorHd, licencaTransacoesAcao } from './supabaseQueries';
+import {
+  buscaLicencaCliente,
+  buildLicencaSistemaPayload,
+  licencaPorHd,
+  licencaTransacoesAcao,
+} from './supabaseQueries';
 import { GlobalConfig } from './globalConfig';
 
 type CompleteCompanyParams = {
@@ -118,23 +123,11 @@ export const completeCompanySession = async ({
   GlobalConfig.setSituacaoLicenca(situacaoLicenca);
   GlobalConfig.setDataValidadeLicenca(dataValida);
 
-  const addResp = await adicionarLicencaCall(baseUrl, tokenTipo1, {
-    id: lic?.id,
-    situacao_licenca: lic?.situacao_licenca,
-    data_validade: formatDate(lic?.data_validade),
-    mensagem_fim_validade: lic?.mensagem_fim_validade,
-    dias_ant_mensagem_fim_validade: lic?.dias_ant_mensagem_fim_validade,
-    numero_acessos: lic?.numero_acessos,
-    numero_hd: numHD,
-    instancia_sql: lic?.instancia_sql,
-    nome_banco: lic?.nome_banco,
-    versao_sistema: lic?.versao_sistema,
-    usuario_sql: lic?.usuario_sql,
-    senha_sql: lic?.senha_sql,
-    versao_limite: lic?.versao_limite,
-    tipo_licenca: lic?.tipo_licenca,
-    tipo_banco: lic?.tipo_banco,
-  });
+  const addResp = await adicionarLicencaCall(
+    baseUrl,
+    tokenTipo1,
+    buildLicencaSistemaPayload(lic, numHD, formatDate),
+  );
 
   if (!addResp.succeeded) {
     return { success: false, message: 'Falha ao gravar dados da licença.' };

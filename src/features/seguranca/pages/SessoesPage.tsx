@@ -24,7 +24,7 @@ import {
   logoutCall,
   tokenCall,
 } from '../../../services/apiCalls';
-import { buscaLicencaCliente, licencaPorHd } from '../../../services/supabaseQueries';
+import { buscaLicencaCliente, buildLicencaSistemaPayload, licencaPorHd } from '../../../services/supabaseQueries';
 import { filterListByTerm } from '../../../utils/filterListByTerm';
 import { getApiErrorMessage } from '../../../utils/getApiErrorMessage';
 import { ModalHeaderActions } from '../../../components/ModalHeaderActions';
@@ -353,23 +353,7 @@ export function SessoesPage() {
         return;
       }
 
-      const licencaPayload = {
-        id: licenca?.id ?? licenca?.idLicenca,
-        situacao_licenca: licenca?.situacao_licenca ?? licenca?.situacaoLicenca,
-        data_validade: formatSupabaseDate(licenca?.data_validade ?? licenca?.dataValidade),
-        mensagem_fim_validade: licenca?.mensagem_fim_validade ?? licenca?.mensagemFimValidade,
-        dias_ant_mensagem_fim_validade: licenca?.dias_ant_mensagem_fim_validade ?? licenca?.diasAntMensagemFimValidade,
-        numero_acessos: licenca?.numero_acessos ?? licenca?.numeroAcessos,
-        numero_hd: licenca?.numero_hd ?? licenca?.numeroHd,
-        instancia_sql: licenca?.instancia_sql ?? licenca?.instanciaSql,
-        nome_banco: licenca?.nome_banco ?? licenca?.nomeBanco,
-        versao_sistema: licenca?.versao_sistema ?? licenca?.versaoSistema,
-        usuario_sql: licenca?.usuario_sql ?? licenca?.usuarioSql,
-        senha_sql: licenca?.senha_sql ?? licenca?.senhaSql,
-        versao_limite: licenca?.versao_limite ?? licenca?.versaoLimite,
-        tipo_licenca: licenca?.tipo_licenca ?? licenca?.tipoLicenca,
-        tipo_banco: licenca?.tipo_banco ?? licenca?.tipoBanco,
-      };
+      const licencaPayload = buildLicencaSistemaPayload(licenca, undefined, formatSupabaseDate);
 
       const licencaResp = await adicionarLicencaCall(baseUrl, tokenLicenca || token, licencaPayload);
       if (!licencaResp.succeeded) {

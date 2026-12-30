@@ -10,7 +10,12 @@ import {
   inserirTransacoesSistemaAcaoCall,
   tokenCall,
 } from '../services/apiCalls';
-import { buscaLicencaCliente, licencaPorHd, licencaTransacoesAcao } from '../services/supabaseQueries';
+import {
+  buscaLicencaCliente,
+  buildLicencaSistemaPayload,
+  licencaPorHd,
+  licencaTransacoesAcao,
+} from '../services/supabaseQueries';
 import { GlobalConfig } from '../services/globalConfig';
 import { ROUTES } from '../constants/routes';
 import { useTheme } from '../contexts/ThemeContext';
@@ -176,23 +181,7 @@ export function ConfigScreen({
       const idLicenca = lic?.id;
       const idCliente = lic?.id_cliente;
 
-      const addResp = await adicionarLicencaCall(baseUrl, token, {
-        id: lic?.id,
-        situacao_licenca: lic?.situacao_licenca,
-        data_validade: lic?.data_validade,
-        mensagem_fim_validade: lic?.mensagem_fim_validade,
-        dias_ant_mensagem_fim_validade: lic?.dias_ant_mensagem_fim_validade,
-        numero_acessos: lic?.numero_acessos,
-        numero_hd: numHD,
-        instancia_sql: lic?.instancia_sql,
-        nome_banco: lic?.nome_banco,
-        versao_sistema: lic?.versao_sistema,
-        usuario_sql: lic?.usuario_sql,
-        senha_sql: lic?.senha_sql,
-        versao_limite: lic?.versao_limite,
-        tipo_licenca: lic?.tipo_licenca,
-        tipo_banco: lic?.tipo_banco,
-      });
+      const addResp = await adicionarLicencaCall(baseUrl, token, buildLicencaSistemaPayload(lic, numHD));
 
       if (!addResp.succeeded) {
         setStatus('error');
