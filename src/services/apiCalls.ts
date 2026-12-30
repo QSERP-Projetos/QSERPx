@@ -1,4 +1,5 @@
 import apiManager, { ApiCallType, ApiCallResponse } from './apiManager';
+import { GlobalConfig } from './globalConfig';
 
 const normalizeBaseUrl = (url: string) => url?.replace(/\/$/, '') || '';
 
@@ -1408,10 +1409,12 @@ export const tokenCall = async (
   params: TokenParams,
 ): Promise<ApiCallResponse> => {
   const url = `${normalizeBaseUrl(baseUrl)}/api/v1/token`;
+  const sessionToken = GlobalConfig.getJwToken();
   return apiManager.makeApiCall(
     url,
     ApiCallType.GET,
-    {},
+    // A QSAPI só entrega token de fora da rede interna para quem já está logado.
+    sessionToken ? { Authorization: `Bearer ${sessionToken}` } : {},
     {
       Usuario: params.usuario ?? '',
       Codigo_Empresa: params.codigoEmpresa ?? 0,
